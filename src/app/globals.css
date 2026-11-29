@@ -313,6 +313,177 @@ h2 {
   justify-content: space-between;
 }
 
+/* ---------- Channel verification ---------- */
+
+.badge-img {
+  flex-shrink: 0;
+  object-fit: contain;
+  /* Keeps the white "Official" badge visible on light backgrounds. */
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+
+.channel-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.channel-card .channel {
+  padding: 0;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.no-margin {
+  margin: 0;
+}
+
+.center {
+  text-align: center;
+}
+
+.link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.link-row a {
+  color: var(--link);
+}
+
+.tier-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.tier {
+  appearance: none;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 12px 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tier:not(:disabled):hover {
+  border-color: var(--accent);
+}
+
+.tier:disabled {
+  cursor: default;
+}
+
+.tier:disabled:not(.owned) {
+  opacity: 0.45;
+}
+
+.tier.owned {
+  border-color: var(--ok);
+}
+
+.tier-name {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.search {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.found {
+  padding: 10px 0 12px;
+}
+
+.channel-hero {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  margin-bottom: 12px;
+  padding: 28px 20px;
+}
+
+.channel-hero a.muted {
+  text-decoration: none;
+}
+
+.hero-placeholder {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--border);
+  font-size: 48px;
+  color: var(--muted);
+}
+
+.hero-status {
+  margin: 4px 0 0;
+}
+
+.history li {
+  align-items: center;
+  gap: 12px;
+}
+
+.history-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+.button.danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+}
+
 /* ---------- Buttons ---------- */
 
 .button {

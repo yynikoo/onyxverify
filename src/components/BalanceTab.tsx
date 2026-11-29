@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface Props {
   balance: number;
@@ -32,6 +32,8 @@ async function waitForBalanceAbove(previous: number, tries = 10): Promise<number
 export function BalanceTab({ balance: initialBalance, presets, min, max, history }: Props) {
   const router = useRouter();
   const [balance, setBalance] = useState(initialBalance);
+  // Keep in sync when the server re-renders (e.g. after buying a badge in the Channels tab).
+  useEffect(() => setBalance(initialBalance), [initialBalance]);
   const [amount, setAmount] = useState<number>(presets[1] ?? presets[0]);
   const [custom, setCustom] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });

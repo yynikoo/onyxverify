@@ -45,6 +45,21 @@ export async function upsertTelegramUser(
   return data as UserRecord;
 }
 
+/** Case-insensitive exact match on @username (users who have used the bot or site). */
+export async function getUserByUsername(username: string): Promise<UserRecord | null> {
+  const clean = username.trim().replace(/^@/, "");
+  if (!clean) return null;
+  const escaped = clean.replace(/[\\%_]/g, (c) => `\\${c}`); // ILIKE wildcards are literal here
+  const { data, error } = await supabaseAdmin()
+    .from(TABLE)
+    .select("*")
+    .ilike("username", escaped)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`Failed to look up user: ${error.message}`);
+  return (data as UserRecord | null) ?? null;
+}
+
 export async function getUserByTelegramId(telegramId: number): Promise<UserRecord | null> {
   const { data, error } = await supabaseAdmin()
     .from(TABLE)

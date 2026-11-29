@@ -50,6 +50,13 @@ async function checkPayments(): Promise<Record<string, unknown>> {
     ? "ok"
     : { error: rpc.error?.message ?? "unexpected success" };
 
+  const channels = await db.from("tg_channels").select("chat_id").limit(1);
+  result.channelsTable = channels.error ? { error: channels.error.message } : "ok";
+  const adminFn = await db.rpc("admin_adjust_balance", { p_user: 0, p_delta: 0, p_admin: 0 });
+  result.adminFunctions = adminFn.error?.message.includes("USER_NOT_FOUND")
+    ? "ok"
+    : { error: adminFn.error?.message ?? "unexpected success" };
+
   try {
     const { transactions } = await new Api(env.telegramBotToken).getStarTransactions({ limit: 100 });
     result.telegramStarTransactions = transactions.length;

@@ -1,8 +1,11 @@
-import { AppTabs } from "@/components/AppTabs";
+import { AdminTab } from "@/components/AdminTab";
+import { AppTabs, type TabDef } from "@/components/AppTabs";
 import { BalanceTab } from "@/components/BalanceTab";
+import { ChannelsTab, type ChannelView } from "@/components/ChannelsTab";
 import { LogoutButton } from "@/components/LogoutButton";
 import { TelegramLogin } from "@/components/TelegramLogin";
-import { channelLink, listChannels, type Channel } from "@/lib/channels";
+import { isAdmin } from "@/lib/admin";
+import { channelPageUrl, listOwnedChannels, type OwnedChannel } from "@/lib/channels";
 import { getCurrentUser } from "@/lib/current-user";
 import { env } from "@/lib/env";
 import { listRecentPayments, tryReconcile, MAX_TOP_UP, MIN_TOP_UP, TOP_UP_PRESETS, type StarPayment } from "@/lib/payments";
@@ -25,49 +28,18 @@ async function safe<T>(load: () => Promise<T>, fallback: T): Promise<{ data: T; 
   }
 }
 
-function ChannelsPanel({ channels, error }: { channels: Channel[]; error?: string }) {
-  if (error) return <p className="error small">Channels are unavailable: {error}</p>;
-  if (channels.length === 0) {
-    return (
-      <div className="card empty">
-        <p className="muted">No channels yet.</p>
-      </div>
-    );
-  }
-  return (
-    <ul className="stack">
-      {channels.map((channel) => {
-        const link = channelLink(channel);
-        const body = (
-          <>
-            <div className="channel-avatar" aria-hidden>
-              {channel.title.charAt(0).toUpperCase()}
-            </div>
-            <div className="channel-text">
-              <strong>{channel.title}</strong>
-              {channel.username && <span className="muted small">@{channel.username.replace(/^@/, "")}</span>}
-              {channel.description && <span className="muted small">{channel.description}</span>}
-            </div>
-            {link && <span className="chevron" aria-hidden>›</span>}
-          </>
-        );
-        return (
-          <li key={channel.id}>
-            {link ? (
-              <a className="card channel" href={link} target="_blank" rel="noreferrer">
-                {body}
-              </a>
-            ) : (
-              <div className="card channel">{body}</div>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
+function toView(channel: OwnedChannel): ChannelView {
+  return {
+    chatId: channel.chat_id,
+    title: channel.title,
+    username: channel.username,
+    tier: channel.tier,
+    pageUrl: channelPageUrl(channel),
+    botActive: channel.bot_status === "administrator",
+  };
 }
 
-function AccountPanel({ user, botUsername }: { user: UserRecord; botUsername: string }) {
+function AccountPanel({ user, botUsername, admin }: { user: UserRecord; botUsername: string; admin: boolean }) {
   return (
     <div className="card">
       <div className="profile">
@@ -81,22 +53,14 @@ function AccountPanel({ user, botUsername }: { user: UserRecord; botUsername: st
         )}
         <div>
           <h1>{[user.first_name, user.last_name].filter(Boolean).join(" ") || "Telegram user"}</h1>
-          <p className="muted">{user.username ? `@${user.username}` : "No username set"}</p>
+          <p className="muted">
+            {user.username ? `@${user.username}` : "No username set"}
+            {admin && " · Admin"}
+          </p>
         </div>
       </div>
 
       <dl className="details">
-        <div>
-          <dt>Verification</dt>
-          <dd>
-            <span className={user.is_verified ? "badge ok" : "badge pending"}>
-              {user.is_verified ? "Verified" : "Not verified"}
-            </span>
-            {user.is_verified && user.verified_at && (
-              <span className="muted"> since {formatDate(user.verified_at)}</span>
-            )}
-          </dd>
-        </div>
         <div>
           <dt>Balance</dt>
           <dd>{(user.balance_stars ?? 0).toLocaleString("en-US")} ⭐</dd>
@@ -136,7 +100,7 @@ export default async function HomePage() {
         <section className="card">
           <h1>Sign in with Telegram</h1>
           <p className="muted">
-            Log in with your Telegram account to see your profile and verification status from @{botUsername}.
+            Log in with your Telegram account to verify your channels with @{botUsername}.
           </p>
           <TelegramLogin botUsername={botUsername} />
         </section>
@@ -144,28 +108,43 @@ export default async function HomePage() {
     );
   }
 
+  const admin = isAdmin(user);
+  const balance = user.balance_stars ?? 0;
   const [channels, payments] = await Promise.all([
-    safe(listChannels, [] as Channel[]),
+    safe(() => listOwnedChannels(user.telegram_id), [] as OwnedChannel[]),
     safe(() => listRecentPayments(user.telegram_id), [] as StarPayment[]),
   ]);
 
+  const tabs: TabDef[] = [
+    {
+      id: "channels",
+      label: "Channels",
+      content: channels.error ? (
+        <p className="error small">Channels are unavailable: {channels.error}</p>
+      ) : (
+        <ChannelsTab channels={channels.data.map(toView)} balance={balance} botUsername={botUsername} />
+      ),
+    },
+    {
+      id: "balance",
+      label: "Balance",
+      content: (
+        <BalanceTab
+          balance={balance}
+          presets={TOP_UP_PRESETS}
+          min={MIN_TOP_UP}
+          max={MAX_TOP_UP}
+          history={payments.data.map((p) => ({ id: p.id, amount: p.amount, paidAt: p.paid_at }))}
+        />
+      ),
+    },
+    { id: "account", label: "Account", content: <AccountPanel user={user} botUsername={botUsername} admin={admin} /> },
+  ];
+  if (admin) tabs.push({ id: "admin", label: "Admin", content: <AdminTab /> });
+
   return (
     <main className="shell">
-      <AppTabs
-        panels={{
-          channels: <ChannelsPanel channels={channels.data} error={channels.error} />,
-          balance: (
-            <BalanceTab
-              balance={user.balance_stars ?? 0}
-              presets={TOP_UP_PRESETS}
-              min={MIN_TOP_UP}
-              max={MAX_TOP_UP}
-              history={payments.data.map((p) => ({ id: p.id, amount: p.amount, paidAt: p.paid_at }))}
-            />
-          ),
-          account: <AccountPanel user={user} botUsername={botUsername} />,
-        }}
-      />
+      <AppTabs tabs={tabs} />
     </main>
   );
 }

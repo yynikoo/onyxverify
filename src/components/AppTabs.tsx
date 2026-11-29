@@ -2,29 +2,24 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
-const TABS = [
-  { id: "channels", label: "Channels" },
-  { id: "balance", label: "Balance" },
-  { id: "account", label: "Account" },
-] as const;
-
-export type TabId = (typeof TABS)[number]["id"];
-
-function tabFromHash(): TabId | null {
-  const hash = window.location.hash.replace("#", "");
-  return TABS.some((t) => t.id === hash) ? (hash as TabId) : null;
+export interface TabDef {
+  id: string;
+  label: string;
+  content: ReactNode;
 }
 
 /** Top tab bar. The selected tab is kept in the URL hash so reloads stay on it. */
-export function AppTabs({ panels }: { panels: Record<TabId, ReactNode> }) {
-  const [active, setActive] = useState<TabId>("channels");
+export function AppTabs({ tabs }: { tabs: TabDef[] }) {
+  const [active, setActive] = useState(tabs[0]?.id);
 
   useEffect(() => {
-    const fromHash = tabFromHash();
-    if (fromHash) setActive(fromHash);
+    const hash = window.location.hash.replace("#", "");
+    if (tabs.some((t) => t.id === hash)) setActive(hash);
+    // Only on first load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function select(id: TabId) {
+  function select(id: string) {
     if (id === active) return;
     window.Telegram?.WebApp?.HapticFeedback?.selectionChanged();
     setActive(id);
@@ -33,8 +28,13 @@ export function AppTabs({ panels }: { panels: Record<TabId, ReactNode> }) {
 
   return (
     <>
-      <nav className="tabs" role="tablist" aria-label="Sections">
-        {TABS.map((tab) => (
+      <nav
+        className="tabs"
+        role="tablist"
+        aria-label="Sections"
+        style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}
+      >
+        {tabs.map((tab) => (
           <button
             key={tab.id}
             role="tab"
@@ -48,7 +48,7 @@ export function AppTabs({ panels }: { panels: Record<TabId, ReactNode> }) {
           </button>
         ))}
       </nav>
-      {TABS.map((tab) => (
+      {tabs.map((tab) => (
         <section
           key={tab.id}
           role="tabpanel"
@@ -57,7 +57,7 @@ export function AppTabs({ panels }: { panels: Record<TabId, ReactNode> }) {
           hidden={active !== tab.id}
           className="panel"
         >
-          {panels[tab.id]}
+          {tab.content}
         </section>
       ))}
     </>

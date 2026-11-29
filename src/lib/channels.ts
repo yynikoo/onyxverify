@@ -1,28 +1,180 @@
+import { Api } from "grammy";
+import type { Chat, User } from "grammy/types";
+import { env } from "./env";
 import { supabaseAdmin } from "./supabase-admin";
+import { getTier, isTierId, type TierId } from "./tiers";
+import { upsertTelegramUser } from "./users";
 
-export interface Channel {
-  id: number;
-  title: string;
+export interface OwnedChannel {
+  chat_id: number;
   username: string | null;
-  url: string | null;
-  description: string | null;
+  title: string;
+  owner_telegram_id: number | null;
+  bot_status: string | null;
+  tier: TierId | null;
+  tier_updated_at: string | null;
+  created_at: string;
 }
 
-/** Active channels for the Channels tab, managed in the Supabase Table Editor. */
-export async function listChannels(): Promise<Channel[]> {
+export interface ChannelHistoryItem {
+  id: number;
+  tier: TierId | null;
+  price_stars: number;
+  source: "purchase" | "admin_grant" | "admin_revoke";
+  created_at: string;
+}
+
+export class ChannelError extends Error {}
+
+const ERROR_MESSAGES: Record<string, string> = {
+  CHANNEL_NOT_FOUND: "Channel not found. Add the bot to the channel first.",
+  NOT_OWNER: "Only the channel's owner can buy a badge for it.",
+  NOT_AN_UPGRADE: "This channel already has this badge or a higher one.",
+  INSUFFICIENT_BALANCE: "Not enough Stars. Top up your balance first.",
+  BAD_TIER: "Unknown badge.",
+  USER_NOT_FOUND: "User not found.",
+};
+
+/** Turn a "CODE" raised in SQL into a friendly message. */
+export function friendlyDbError(message: string): string {
+  const code = Object.keys(ERROR_MESSAGES).find((c) => message.includes(c));
+  return code ? ERROR_MESSAGES[code] : message;
+}
+
+function normalizeUsername(username: string | null | undefined): string | null {
+  const clean = username?.replace(/^@/, "").trim().toLowerCase();
+  return clean ? clean : null;
+}
+
+/** Public page for a channel: /channel/<username>, or /channel/<chat id> for private channels. */
+export function channelPath(channel: Pick<OwnedChannel, "username" | "chat_id">): string {
+  return `/channel/${channel.username ?? channel.chat_id}`;
+}
+
+export function channelPageUrl(channel: Pick<OwnedChannel, "username" | "chat_id">): string {
+  return `${env.siteUrl}${channelPath(channel)}`;
+}
+
+/** Find the channel's creator; null if Telegram won't tell us (e.g. the bot isn't an admin). */
+async function findCreator(api: Api, chatId: number): Promise<User | null> {
+  try {
+    const admins = await api.getChatAdministrators(chatId);
+    return admins.find((a) => a.status === "creator")?.user ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Save a channel the bot was added to (or whose status changed), with its creator as owner.
+ * Called from the bot's my_chat_member handler.
+ */
+export async function registerChannel(chat: Chat.ChannelChat, botStatus: string): Promise<OwnedChannel> {
+  const api = new Api(env.telegramBotToken);
+  const creator = botStatus === "administrator" ? await findCreator(api, chat.id) : null;
+  if (creator && !creator.is_bot) {
+    await upsertTelegramUser({
+      id: creator.id,
+      username: creator.username,
+      first_name: creator.first_name,
+      last_name: creator.last_name,
+      language_code: creator.language_code,
+    });
+  }
+
+  const row: Record<string, unknown> = {
+    chat_id: chat.id,
+    username: normalizeUsername(chat.username),
+    title: chat.title,
+    bot_status: botStatus,
+    updated_at: new Date().toISOString(),
+  };
+  if (creator) row.owner_telegram_id = creator.id;
+
   const { data, error } = await supabaseAdmin()
-    .from("channels")
-    .select("id, title, username, url, description")
-    .eq("is_active", true)
-    .order("sort_order", { ascending: true })
-    .order("id", { ascending: true });
-  if (error) throw new Error(`Failed to load channels: ${error.message}`);
-  return (data as Channel[]) ?? [];
+    .from("tg_channels")
+    .upsert(row, { onConflict: "chat_id" })
+    .select()
+    .single();
+  if (error) throw new Error(`Failed to save channel: ${error.message}`);
+  return data as OwnedChannel;
 }
 
-/** Link for a channel: explicit url, else t.me/<username>. */
-export function channelLink(channel: Channel): string | null {
-  if (channel.url) return channel.url;
-  if (channel.username) return `https://t.me/${channel.username.replace(/^@/, "")}`;
-  return null;
+export async function listOwnedChannels(ownerId: number): Promise<OwnedChannel[]> {
+  const { data, error } = await supabaseAdmin()
+    .from("tg_channels")
+    .select("*")
+    .eq("owner_telegram_id", ownerId)
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(`Failed to load channels: ${error.message}`);
+  return (data as OwnedChannel[]) ?? [];
+}
+
+/** Look up by username (case-insensitive, optional @) or numeric chat id. */
+export async function getChannelBySlug(slug: string): Promise<OwnedChannel | null> {
+  const clean = decodeURIComponent(slug).trim();
+  const query = supabaseAdmin().from("tg_channels").select("*");
+  const { data, error } = /^-?\d+$/.test(clean)
+    ? await query.eq("chat_id", Number(clean)).maybeSingle()
+    : await query.eq("username", normalizeUsername(clean) ?? "").maybeSingle();
+  if (error) throw new Error(`Failed to load channel: ${error.message}`);
+  return (data as OwnedChannel | null) ?? null;
+}
+
+export async function getChannelHistory(chatId: number): Promise<ChannelHistoryItem[]> {
+  const { data, error } = await supabaseAdmin()
+    .from("channel_purchases")
+    .select("id, tier, price_stars, source, created_at")
+    .eq("chat_id", chatId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw new Error(`Failed to load channel history: ${error.message}`);
+  return (data as ChannelHistoryItem[]) ?? [];
+}
+
+/** Owner buys a badge from their Stars balance. Returns the new balance. */
+export async function buyChannelTier(buyerId: number, chatId: number, tierId: string): Promise<number> {
+  if (!isTierId(tierId)) throw new ChannelError(ERROR_MESSAGES.BAD_TIER);
+  const tier = getTier(tierId)!;
+  const { data, error } = await supabaseAdmin().rpc("buy_channel_tier", {
+    p_buyer: buyerId,
+    p_chat_id: chatId,
+    p_tier: tier.id,
+    p_price: tier.price,
+  });
+  if (error) throw new ChannelError(friendlyDbError(error.message));
+  return Number(data);
+}
+
+/**
+ * Admin lookup: a known channel from the database, or a public channel fetched from Telegram
+ * (saved so it can get a badge and a page even if the bot isn't in it).
+ */
+export async function findOrFetchChannel(input: string): Promise<OwnedChannel | null> {
+  const existing = await getChannelBySlug(input);
+  if (existing) return existing;
+
+  const username = normalizeUsername(input);
+  if (!username || /^-?\d+$/.test(username)) return null;
+  const api = new Api(env.telegramBotToken);
+  let chat;
+  try {
+    chat = await api.getChat(`@${username}`);
+  } catch {
+    return null;
+  }
+  if (chat.type !== "channel") return null;
+  return registerChannel(
+    { id: chat.id, type: "channel", title: chat.title ?? username, username: chat.username },
+    "not_member",
+  );
+}
+
+export async function adminSetChannelTier(chatId: number, tier: TierId | null, adminId: number): Promise<void> {
+  const { error } = await supabaseAdmin().rpc("admin_set_channel_tier", {
+    p_chat_id: chatId,
+    p_tier: tier,
+    p_admin: adminId,
+  });
+  if (error) throw new ChannelError(friendlyDbError(error.message));
 }

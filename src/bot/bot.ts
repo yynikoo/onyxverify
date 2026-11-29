@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { Bot, InlineKeyboard, type Context } from "grammy";
 import { env } from "../lib/env";
+import { registerChannel } from "../lib/channels";
 import { creditPayment, getPaymentByPayload, STARS_CURRENCY } from "../lib/payments";
 import { getUserByTelegramId, upsertTelegramUser } from "../lib/users";
 
@@ -13,7 +14,7 @@ export const BOT_COMMANDS = [
 ];
 
 /** Updates the webhook must receive; pre_checkout_query is required for Stars payments. */
-export const ALLOWED_UPDATES = ["message", "callback_query", "pre_checkout_query"] as const;
+export const ALLOWED_UPDATES = ["message", "callback_query", "pre_checkout_query", "my_chat_member"] as const;
 
 /**
  * "Site" button. In private chats it is a Mini App (web_app) button, so the site
@@ -57,7 +58,7 @@ export function createBot(): Bot {
     await rememberUser(ctx);
     const name = ctx.from?.first_name ?? "there";
     await ctx.reply(
-      `Hi ${name}! This is OnyxVerify.\n\nTap "Site" to open the website, where you can see your Telegram profile and verification status.`,
+      `Hi ${name}! This is OnyxVerify.\n\nAdd me to your channel as an admin, then tap "Site" to get a verification badge for it.`,
       { reply_markup: siteKeyboard(ctx) },
     );
   });
@@ -148,6 +149,27 @@ export function createBot(): Bot {
       // Telegram already charged the user, so log loudly; the charge id allows a manual fix or refund.
       console.error("[bot] FAILED TO CREDIT PAID STARS", payment.telegram_payment_charge_id, err);
       await ctx.reply("Payment received, but we couldn't update your balance yet. Please contact /paysupport.");
+    }
+  });
+
+  // The bot was added to / removed from a channel: save it under the channel's creator.
+  bot.on("my_chat_member", async (ctx) => {
+    const chat = ctx.myChatMember.chat;
+    if (chat.type !== "channel") return;
+    const status = ctx.myChatMember.new_chat_member.status;
+    try {
+      const channel = await registerChannel(chat, status);
+      if (status === "administrator" && channel.owner_telegram_id) {
+        await ctx.api
+          .sendMessage(
+            channel.owner_telegram_id,
+            `✅ "${channel.title}" was added to OnyxVerify.\nOpen the site → Channels to get a verification badge.`,
+            { reply_markup: new InlineKeyboard().webApp("Site", `${env.siteUrl}#channels`) },
+          )
+          .catch(() => {}); // owner may not have started the bot
+      }
+    } catch (err) {
+      console.error("[bot] failed to register channel", chat.id, err);
     }
   });
 
