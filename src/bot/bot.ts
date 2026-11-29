@@ -1,13 +1,19 @@
 import { createHmac } from "node:crypto";
 import { Bot, InlineKeyboard, type Context } from "grammy";
 import { env } from "../lib/env";
+import { creditPayment, getPaymentByPayload, STARS_CURRENCY } from "../lib/payments";
 import { getUserByTelegramId, upsertTelegramUser } from "../lib/users";
 
 export const BOT_COMMANDS = [
   { command: "start", description: "Start OnyxVerify" },
   { command: "site", description: "Open the OnyxVerify website" },
   { command: "status", description: "Show your verification status" },
+  { command: "balance", description: "Show your Stars balance" },
+  { command: "paysupport", description: "Help with payments" },
 ];
+
+/** Updates the webhook must receive; pre_checkout_query is required for Stars payments. */
+export const ALLOWED_UPDATES = ["message", "callback_query", "pre_checkout_query"] as const;
 
 /**
  * "Site" button. In private chats it is a Mini App (web_app) button, so the site
@@ -74,6 +80,75 @@ export function createBot(): Bot {
     await ctx.reply(verified ? "✅ You are verified." : "⏳ You are not verified yet.", {
       reply_markup: siteKeyboard(ctx),
     });
+  });
+
+  bot.command("balance", async (ctx) => {
+    if (!ctx.from) return;
+    await rememberUser(ctx);
+    try {
+      const balance = (await getUserByTelegramId(ctx.from.id))?.balance_stars ?? 0;
+      await ctx.reply(`Your balance: ${balance} ⭐`, { reply_markup: siteKeyboard(ctx) });
+    } catch (err) {
+      console.error("[bot] failed to load balance", err);
+      await ctx.reply("Sorry, I couldn't load your balance right now. Please try again later.");
+    }
+  });
+
+  // Telegram requires bots that sell digital goods for Stars to answer /paysupport.
+  bot.command("paysupport", async (ctx) => {
+    await ctx.reply(
+      "Payment problem? Reply here with what happened (amount and date) and we'll look into it. " +
+        "Stars top-ups go to your OnyxVerify balance and can be refunded on request.",
+    );
+  });
+
+  // Telegram asks the bot to approve every payment before charging the user (must answer within 10 s).
+  bot.on("pre_checkout_query", async (ctx) => {
+    const query = ctx.preCheckoutQuery;
+    try {
+      const payment = await getPaymentByPayload(query.invoice_payload);
+      const valid =
+        payment !== null &&
+        payment.status === "pending" &&
+        payment.telegram_id === query.from.id &&
+        payment.amount === query.total_amount &&
+        query.currency === STARS_CURRENCY;
+      if (valid) {
+        await ctx.answerPreCheckoutQuery(true);
+      } else {
+        await ctx.answerPreCheckoutQuery(false, {
+          error_message: "This invoice is no longer valid. Please start a new top-up from the site.",
+        });
+      }
+    } catch (err) {
+      console.error("[bot] pre-checkout failed", err);
+      await ctx.answerPreCheckoutQuery(false, { error_message: "Payments are temporarily unavailable." });
+    }
+  });
+
+  // Telegram confirms the charge: credit the balance (idempotent on the payload).
+  bot.on("message:successful_payment", async (ctx) => {
+    const payment = ctx.message.successful_payment;
+    if (payment.currency !== STARS_CURRENCY || !ctx.from) return;
+    try {
+      const credited = await creditPayment({
+        payload: payment.invoice_payload,
+        chargeId: payment.telegram_payment_charge_id,
+        telegramId: ctx.from.id,
+        amount: payment.total_amount,
+      });
+      const balance = (await getUserByTelegramId(ctx.from.id))?.balance_stars ?? 0;
+      await ctx.reply(
+        credited
+          ? `✅ Added ${payment.total_amount} ⭐ to your balance. New balance: ${balance} ⭐`
+          : `This payment was already added. Balance: ${balance} ⭐`,
+        { reply_markup: siteKeyboard(ctx) },
+      );
+    } catch (err) {
+      // Telegram already charged the user, so log loudly; the charge id allows a manual fix or refund.
+      console.error("[bot] FAILED TO CREDIT PAID STARS", payment.telegram_payment_charge_id, err);
+      await ctx.reply("Payment received, but we couldn't update your balance yet. Please contact /paysupport.");
+    }
   });
 
   bot.catch((err) => {

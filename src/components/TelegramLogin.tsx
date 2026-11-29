@@ -3,19 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-interface TelegramWebApp {
-  initData: string;
-  ready: () => void;
-  expand: () => void;
-}
-
-declare global {
-  interface Window {
-    Telegram?: { WebApp?: TelegramWebApp };
-    onTelegramAuth?: (user: Record<string, unknown>) => void;
-  }
-}
-
 async function login(body: unknown): Promise<void> {
   const res = await fetch("/api/auth/telegram", {
     method: "POST",

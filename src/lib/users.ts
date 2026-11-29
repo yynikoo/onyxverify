@@ -10,6 +10,7 @@ export interface UserRecord {
   language_code: string | null;
   is_verified: boolean;
   verified_at: string | null;
+  balance_stars: number;
   created_at: string;
   last_login_at: string | null;
 }

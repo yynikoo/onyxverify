@@ -1,6 +1,6 @@
 import { Api } from "grammy";
 import { env } from "../lib/env";
-import { BOT_COMMANDS, webhookSecret } from "./bot";
+import { ALLOWED_UPDATES, BOT_COMMANDS, webhookSecret } from "./bot";
 
 export interface SyncResult {
   username?: string;
@@ -29,11 +29,14 @@ export async function syncBotConfig(opts: { webhook: boolean; force?: boolean })
 
   const writes: Promise<unknown>[] = [];
 
-  if (webhookUrl && (opts.force || info.url !== webhookUrl)) {
+  const currentUpdates = new Set(info.allowed_updates ?? []);
+  const updatesMatch =
+    currentUpdates.size === ALLOWED_UPDATES.length && ALLOWED_UPDATES.every((u) => currentUpdates.has(u));
+  if (webhookUrl && (opts.force || info.url !== webhookUrl || !updatesMatch)) {
     writes.push(
       api.setWebhook(webhookUrl, {
         secret_token: webhookSecret(),
-        allowed_updates: ["message", "callback_query"],
+        allowed_updates: [...ALLOWED_UPDATES],
       }),
     );
     changed.push("webhook");
