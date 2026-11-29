@@ -32,3 +32,10 @@ create trigger telegram_users_touch_updated_at
 -- Row Level Security on, with no policies: the anon key cannot read or write.
 -- The site and bot access this table only from the server with the service role key.
 alter table public.telegram_users enable row level security;
+
+-- Newer Supabase projects don't auto-grant table privileges, so grant the server role explicitly.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table public.telegram_users to service_role;
+
+-- Tell the Supabase API to pick up the new table immediately.
+notify pgrst, 'reload schema';
