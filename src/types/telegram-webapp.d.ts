@@ -5,6 +5,11 @@ interface TelegramWebApp {
   initDataUnsafe?: { user?: { id: number } };
   colorScheme?: "light" | "dark";
   ready: () => void;
+  isFullscreen?: boolean;
+  safeAreaInset?: { top: number; bottom: number; left: number; right: number };
+  contentSafeAreaInset?: { top: number; bottom: number; left: number; right: number };
+  onEvent?: (event: string, handler: () => void) => void;
+  offEvent?: (event: string, handler: () => void) => void;
   expand: () => void;
   openInvoice?: (url: string, callback?: (status: "paid" | "cancelled" | "failed" | "pending") => void) => void;
   openTelegramLink?: (url: string) => void;
