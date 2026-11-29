@@ -92,6 +92,43 @@ async function checkPayments(): Promise<Record<string, unknown>> {
   return result;
 }
 
+/** Totals only (no names or IDs): helps see whether ads were posted and owners paid. */
+async function adStats(): Promise<Record<string, unknown>> {
+  try {
+    const db = supabaseAdmin();
+    const [campaigns, deliveries, channels] = await Promise.all([
+      db.from("ad_campaigns").select("status, channels_requested, channels_delivered, refunded, paid_with"),
+      db.from("ad_deliveries").select("owner_telegram_id, owner_reward"),
+      db.from("tg_channels").select("owner_telegram_id, bot_status, can_post, ads_enabled"),
+    ]);
+    const err = campaigns.error ?? deliveries.error ?? channels.error;
+    if (err) return { error: cleanDbError(err.message) };
+    const c = (campaigns.data ?? []) as { status: string; channels_requested: number; channels_delivered: number; refunded: number; paid_with: string }[];
+    const d = (deliveries.data ?? []) as { owner_telegram_id: number | null; owner_reward: number }[];
+    const ch = (channels.data ?? []) as { owner_telegram_id: number | null; bot_status: string | null; can_post: boolean; ads_enabled: boolean }[];
+    return {
+      campaigns: c.length,
+      stillPosting: c.filter((x) => x.status === "delivering").length,
+      channelsRequested: c.reduce((s, x) => s + x.channels_requested, 0),
+      channelsPosted: c.reduce((s, x) => s + x.channels_delivered, 0),
+      starsRefunded: c.reduce((s, x) => s + x.refunded, 0),
+      deliveries: d.length,
+      deliveriesWithoutOwner: d.filter((x) => x.owner_telegram_id === null).length,
+      starsPaidToOwners: d.reduce((s, x) => s + x.owner_reward, 0),
+      channels: {
+        total: ch.length,
+        botIsAdmin: ch.filter((x) => x.bot_status === "administrator").length,
+        canPost: ch.filter((x) => x.can_post).length,
+        adsOn: ch.filter((x) => x.ads_enabled).length,
+        eligibleForAds: ch.filter((x) => x.ads_enabled && x.can_post && x.bot_status === "administrator").length,
+        ownerUnknown: ch.filter((x) => x.owner_telegram_id === null).length,
+      },
+    };
+  } catch (err) {
+    return { error: cleanDbError(message(err)) };
+  }
+}
+
 /**
  * GET /api/health: setup diagnostics. Reports only whether each variable is set
  * (never its value), and re-syncs the bot webhook/menu button if they drifted.
@@ -144,6 +181,7 @@ export async function GET() {
   }
 
   report.payments = await checkPayments();
+  report.adStats = await adStats();
 
   return NextResponse.json(report, { headers: { "Cache-Control": "no-store" } });
 }
