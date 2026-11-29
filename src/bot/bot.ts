@@ -4,10 +4,12 @@ import { env } from "../lib/env";
 import { registerChannel } from "../lib/channels";
 import { creditPayment, getPaymentByPayload, STARS_CURRENCY } from "../lib/payments";
 import { getUserByTelegramId, upsertTelegramUser } from "../lib/users";
+import { registerAdFlow, resumeAdFlowAfterPayment, startAdFlow } from "./ads-flow";
 
 export const BOT_COMMANDS = [
   { command: "start", description: "Start OnyxVerify" },
   { command: "site", description: "Open the OnyxVerify website" },
+  { command: "ad", description: "Buy an ad in channels" },
   { command: "status", description: "Show your verification status" },
   { command: "balance", description: "Show your Stars balance" },
   { command: "paysupport", description: "Help with payments" },
@@ -56,6 +58,11 @@ export function createBot(): Bot {
 
   bot.command("start", async (ctx) => {
     await rememberUser(ctx);
+    if (ctx.match === "ad") {
+      // Deep link from the site's "Buy ads" button: t.me/<bot>?start=ad
+      await startAdFlow(ctx);
+      return;
+    }
     const name = ctx.from?.first_name ?? "there";
     await ctx.reply(
       `Hi ${name}! This is OnyxVerify.\n\nAdd me to your channel as an admin, then tap "Site" to get a verification badge for it.`,
@@ -145,6 +152,8 @@ export function createBot(): Bot {
           : `This payment was already added. Balance: ${balance} Stars`,
         { reply_markup: siteKeyboard(ctx) },
       );
+      // If this top-up was for an ad, continue the ad purchase.
+      await resumeAdFlowAfterPayment(ctx).catch((err) => console.error("[bot] resume ad flow failed", err));
     } catch (err) {
       // Telegram already charged the user, so log loudly; the charge id allows a manual fix or refund.
       console.error("[bot] FAILED TO CREDIT PAID STARS", payment.telegram_payment_charge_id, err);
@@ -156,10 +165,14 @@ export function createBot(): Bot {
   bot.on("my_chat_member", async (ctx) => {
     const chat = ctx.myChatMember.chat;
     if (chat.type !== "channel") return;
-    const status = ctx.myChatMember.new_chat_member.status;
+    const member = ctx.myChatMember.new_chat_member;
+    const status = member.status;
+    const canPost = member.status === "administrator" ? member.can_post_messages === true : false;
+    const wasAdmin = ctx.myChatMember.old_chat_member.status === "administrator";
     try {
-      const channel = await registerChannel(chat, status);
-      if (status === "administrator" && channel.owner_telegram_id) {
+      const channel = await registerChannel(chat, status, canPost);
+      // Message the owner only when the bot is first added, not on every rights change.
+      if (status === "administrator" && !wasAdmin && channel.owner_telegram_id) {
         await ctx.api
           .sendMessage(
             channel.owner_telegram_id,
@@ -172,6 +185,9 @@ export function createBot(): Bot {
       console.error("[bot] failed to register channel", chat.id, err);
     }
   });
+
+  // After the payment and channel handlers, so its message handler doesn't intercept them.
+  registerAdFlow(bot);
 
   bot.catch((err) => {
     console.error("[bot] unhandled error", err.error);

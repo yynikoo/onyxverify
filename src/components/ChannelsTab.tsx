@@ -146,7 +146,8 @@ function ChannelCard({ channel, balance }: { channel: ChannelView; balance: numb
 
 export function ChannelsTab({ channels, balance, botUsername }: Props) {
   const router = useRouter();
-  const addUrl = `https://t.me/${botUsername}?startchannel&admin=invite_users`;
+  // Ask for "Post messages" up front so the channel can also show ads.
+  const addUrl = `https://t.me/${botUsername}?startchannel&admin=post_messages`;
 
   return (
     <div className="stack">

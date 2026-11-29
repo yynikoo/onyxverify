@@ -1,6 +1,15 @@
 import { after } from "next/server";
 import { ensureBotSynced } from "@/bot/ensure";
 import { AdminTab } from "@/components/AdminTab";
+import { AdsTab } from "@/components/AdsTab";
+import {
+  AD_OWNER_REWARD,
+  AD_PRICE_PER_CHANNEL,
+  countAvailableAdChannels,
+  getAdEarnings,
+  listCampaigns,
+  type AdCampaign,
+} from "@/lib/ads";
 import { AppTabs, type TabDef } from "@/components/AppTabs";
 import { BalanceTab } from "@/components/BalanceTab";
 import { ChannelsTab, type ChannelView } from "@/components/ChannelsTab";
@@ -117,9 +126,12 @@ export default async function HomePage() {
 
   const admin = isAdmin(user);
   const balance = user.balance_stars ?? 0;
-  const [channels, payments] = await Promise.all([
+  const [channels, payments, adsAvailable, adEarnings, campaigns] = await Promise.all([
     safe(() => listOwnedChannels(user.telegram_id), [] as OwnedChannel[]),
     safe(() => listRecentPayments(user.telegram_id), [] as StarPayment[]),
+    safe(() => countAvailableAdChannels(user.telegram_id), 0),
+    safe(() => getAdEarnings(user.telegram_id), { total: 0, perChannel: {} as Record<number, number> }),
+    safe(() => listCampaigns(user.telegram_id), [] as AdCampaign[]),
   ]);
 
   const tabs: TabDef[] = [
@@ -130,6 +142,37 @@ export default async function HomePage() {
         <p className="error small">Channels are unavailable: {channels.error}</p>
       ) : (
         <ChannelsTab channels={channels.data.map(toView)} balance={balance} botUsername={botUsername} />
+      ),
+    },
+    {
+      id: "ads",
+      label: "Ads",
+      content: (
+        <AdsTab
+          available={adsAvailable.data}
+          pricePerChannel={AD_PRICE_PER_CHANNEL}
+          ownerReward={AD_OWNER_REWARD}
+          earnings={adEarnings.data.total}
+          botUsername={botUsername}
+          channels={channels.data.map((c) => ({
+            chatId: c.chat_id,
+            title: c.title,
+            username: c.username,
+            adsEnabled: c.ads_enabled,
+            canPost: c.can_post,
+            adsPosted: adEarnings.data.perChannel[c.chat_id] ?? 0,
+          }))}
+          campaigns={campaigns.data.map((c) => ({
+            id: c.id,
+            preview: c.preview,
+            requested: c.channels_requested,
+            delivered: c.channels_delivered,
+            cost: c.total_cost,
+            refunded: c.refunded,
+            done: c.status === "done",
+            createdAt: c.created_at,
+          }))}
+        />
       ),
     },
     {

@@ -6,6 +6,8 @@ import { ensureBotSynced } from "@/bot/ensure";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// Ads are posted to channels after the webhook answers (via after()); allow time for that.
+export const maxDuration = 60;
 
 let handler: ((req: Request) => Promise<Response>) | undefined;
 

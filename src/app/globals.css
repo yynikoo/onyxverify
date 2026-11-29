@@ -580,6 +580,81 @@ h2 {
   white-space: nowrap;
 }
 
+/* ---------- Ads ---------- */
+
+.ads-hero {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.ads-hero .button {
+  margin-top: 8px;
+}
+
+.ads-note {
+  margin: 6px 0 14px;
+}
+
+.earned {
+  font-weight: 700;
+}
+
+.ad-channels,
+.campaigns {
+  gap: 14px;
+}
+
+.ad-channel {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr); /* full width, despite .list li's space-between */
+  gap: 4px;
+}
+
+.ad-channel-row,
+.campaigns li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.switch {
+  appearance: none;
+  flex-shrink: 0;
+  width: 46px;
+  height: 28px;
+  border-radius: 999px;
+  border: 0;
+  padding: 3px;
+  background: var(--border);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch.on {
+  background: var(--ok);
+}
+
+.switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.switch .knob {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.switch.on .knob {
+  transform: translateX(18px);
+}
+
 .switch-overlay {
   position: fixed;
   inset: 0;

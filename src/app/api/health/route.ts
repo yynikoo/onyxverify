@@ -65,6 +65,12 @@ async function checkPayments(): Promise<Record<string, unknown>> {
     ? "ok"
     : { error: cleanDbError(adminFn.error?.message ?? "unexpected success") };
 
+  const adsCols = await db.from("tg_channels").select("ads_enabled, can_post").limit(1);
+  const adsTable = await db.from("ad_campaigns").select("id").limit(1);
+  const sessions = await db.from("bot_sessions").select("telegram_id").limit(1);
+  const adsError = adsCols.error ?? adsTable.error ?? sessions.error;
+  result.ads = adsError ? { error: cleanDbError(adsError.message) } : "ok";
+
   try {
     const { transactions } = await new Api(env.telegramBotToken).getStarTransactions({ limit: 100 });
     result.telegramStarTransactions = transactions.length;

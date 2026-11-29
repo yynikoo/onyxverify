@@ -14,6 +14,8 @@ export interface OwnedChannel {
   tier: TierId | null;
   tier_updated_at: string | null;
   created_at: string;
+  ads_enabled: boolean;
+  can_post: boolean;
 }
 
 export interface ChannelHistoryItem {
@@ -32,6 +34,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   NOT_AN_UPGRADE: "This channel already has this badge or a higher one.",
   INSUFFICIENT_BALANCE: "Not enough Stars. Top up your balance first.",
   BAD_TIER: "Unknown badge.",
+  BAD_AMOUNT: "Invalid amount.",
   USER_NOT_FOUND: "User not found.",
 };
 
@@ -69,7 +72,11 @@ async function findCreator(api: Api, chatId: number): Promise<User | null> {
  * Save a channel the bot was added to (or whose status changed), with its creator as owner.
  * Called from the bot's my_chat_member handler.
  */
-export async function registerChannel(chat: Chat.ChannelChat, botStatus: string): Promise<OwnedChannel> {
+export async function registerChannel(
+  chat: Chat.ChannelChat,
+  botStatus: string,
+  canPost?: boolean,
+): Promise<OwnedChannel> {
   const api = new Api(env.telegramBotToken);
   const creator = botStatus === "administrator" ? await findCreator(api, chat.id) : null;
   if (creator && !creator.is_bot) {
@@ -90,6 +97,9 @@ export async function registerChannel(chat: Chat.ChannelChat, botStatus: string)
     updated_at: new Date().toISOString(),
   };
   if (creator) row.owner_telegram_id = creator.id;
+  if (canPost !== undefined) row.can_post = canPost;
+  // Removed from the channel: it drops out of the owner's list and the ads pool.
+  if (botStatus === "left" || botStatus === "kicked") row.can_post = false;
 
   const { data, error } = await supabaseAdmin()
     .from("tg_channels")
@@ -105,6 +115,7 @@ export async function listOwnedChannels(ownerId: number): Promise<OwnedChannel[]
     .from("tg_channels")
     .select("*")
     .eq("owner_telegram_id", ownerId)
+    .eq("bot_status", "administrator") // channels the bot was removed from (or deleted) disappear
     .order("created_at", { ascending: true });
   if (error) throw new Error(`Failed to load channels: ${error.message}`);
   return (data as OwnedChannel[]) ?? [];
