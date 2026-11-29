@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { Api } from "grammy";
 import { syncBotConfig } from "@/bot/sync";
-import { env } from "@/lib/env";
+import { env, supabaseUrlNeedsFixing } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 
 export const runtime = "nodejs";
@@ -21,17 +21,25 @@ function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/** A web page instead of JSON means the Supabase URL points at a website, not the API. */
+function cleanDbError(text: string): string {
+  if (/<!doctype html|<html/i.test(text)) {
+    return "Got a web page instead of the database API: NEXT_PUBLIC_SUPABASE_URL is wrong (use https://<ref>.supabase.co).";
+  }
+  return text.length > 300 ? `${text.slice(0, 300)}…` : text;
+}
+
 /** Check each piece the Stars top-up flow needs (migration 0002 and its grants). */
 async function checkPayments(): Promise<Record<string, unknown>> {
   const db = supabaseAdmin();
   const result: Record<string, unknown> = {};
 
   const balance = await db.from("telegram_users").select("balance_stars").limit(1);
-  result.balanceColumn = balance.error ? { error: balance.error.message } : "ok";
+  result.balanceColumn = balance.error ? { error: cleanDbError(balance.error.message) } : "ok";
 
   const table = await db.from("star_payments").select("status");
   if (table.error) {
-    result.paymentsTable = { error: table.error.message };
+    result.paymentsTable = { error: cleanDbError(table.error.message) };
   } else {
     const rows = (table.data ?? []) as { status: string }[];
     result.paymentsTable = "ok";
@@ -48,14 +56,14 @@ async function checkPayments(): Promise<Record<string, unknown>> {
   });
   result.creditFunction = rpc.error?.message.includes("Unknown invoice payload")
     ? "ok"
-    : { error: rpc.error?.message ?? "unexpected success" };
+    : { error: cleanDbError(rpc.error?.message ?? "unexpected success") };
 
   const channels = await db.from("tg_channels").select("chat_id").limit(1);
-  result.channelsTable = channels.error ? { error: channels.error.message } : "ok";
+  result.channelsTable = channels.error ? { error: cleanDbError(channels.error.message) } : "ok";
   const adminFn = await db.rpc("admin_adjust_balance", { p_user: 0, p_delta: 0, p_admin: 0 });
   result.adminFunctions = adminFn.error?.message.includes("USER_NOT_FOUND")
     ? "ok"
-    : { error: adminFn.error?.message ?? "unexpected success" };
+    : { error: cleanDbError(adminFn.error?.message ?? "unexpected success") };
 
   try {
     const { transactions } = await new Api(env.telegramBotToken).getStarTransactions({ limit: 100 });
@@ -100,13 +108,22 @@ export async function GET() {
     report.bot = { error: message(err) };
   }
 
+  report.supabaseUrl = supabaseUrlNeedsFixing()
+    ? { warning: "NEXT_PUBLIC_SUPABASE_URL is not the project API URL; auto-corrected. Set it to https://<ref>.supabase.co", using: env.supabaseUrl }
+    : "ok";
+
   try {
     const { count, error } = await supabaseAdmin()
       .from("telegram_users")
-      .select("telegram_id", { count: "exact", head: true });
-    report.database = error ? { error: error.message } : { ok: true, users: count };
+      .select("telegram_id", { count: "exact" })
+      .limit(1);
+    report.database = error
+      ? { error: cleanDbError(error.message) }
+      : count === null
+        ? { error: "Unexpected reply from Supabase (no row count). Check NEXT_PUBLIC_SUPABASE_URL." }
+        : { ok: true, users: count };
   } catch (err) {
-    report.database = { error: message(err) };
+    report.database = { error: cleanDbError(message(err)) };
   }
 
   report.payments = await checkPayments();

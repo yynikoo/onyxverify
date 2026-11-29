@@ -8,9 +8,36 @@ function required(name: string): string {
   return value;
 }
 
+let warnedAboutSupabaseUrl = false;
+
+/**
+ * Accepts the project API URL (https://<ref>.supabase.co) and also fixes common mistakes:
+ * a dashboard link (https://supabase.com/dashboard/project/<ref>/...), a trailing slash,
+ * or a pasted /rest/v1 path.
+ */
+export function normalizeSupabaseUrl(raw: string): string {
+  const value = raw.trim();
+  const dashboard = value.match(/supabase\.com\/dashboard\/project\/([a-z0-9]+)/i);
+  if (dashboard) {
+    if (!warnedAboutSupabaseUrl) {
+      warnedAboutSupabaseUrl = true;
+      console.warn(
+        `[env] NEXT_PUBLIC_SUPABASE_URL is a dashboard link; using https://${dashboard[1]}.supabase.co instead. Fix the variable in your hosting settings.`,
+      );
+    }
+    return `https://${dashboard[1].toLowerCase()}.supabase.co`;
+  }
+  return value.replace(/\/(rest|auth)\/v1\/?.*$/, "").replace(/\/+$/, "");
+}
+
+export function supabaseUrlNeedsFixing(): boolean {
+  const raw = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  return raw.trim() !== normalizeSupabaseUrl(raw);
+}
+
 export const env = {
   get supabaseUrl() {
-    return required("NEXT_PUBLIC_SUPABASE_URL");
+    return normalizeSupabaseUrl(required("NEXT_PUBLIC_SUPABASE_URL"));
   },
   get supabaseAnonKey() {
     return required("NEXT_PUBLIC_SUPABASE_ANON_KEY");

@@ -42,7 +42,9 @@ export async function syncBotConfig(opts: { webhook: boolean; force?: boolean })
     changed.push("webhook");
   }
 
-  if (opts.force || menu.type !== "web_app" || menu.web_app.url !== siteUrl || menu.text !== "Site") {
+  // Telegram may store the URL with a trailing slash, so compare without it.
+  const sameUrl = (a: string) => a.replace(/\/+$/, "") === siteUrl.replace(/\/+$/, "");
+  if (opts.force || menu.type !== "web_app" || !sameUrl(menu.web_app.url) || menu.text !== "Site") {
     writes.push(
       api.setChatMenuButton({ menu_button: { type: "web_app", text: "Site", web_app: { url: siteUrl } } }),
     );

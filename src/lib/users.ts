@@ -70,6 +70,9 @@ function isTransientDbError(error: DbError): boolean {
 }
 
 function describeDbError(error: DbError): string {
+  if (/<!doctype html|<html/i.test(error.message)) {
+    return "got a web page instead of the database API. NEXT_PUBLIC_SUPABASE_URL must be https://<project-ref>.supabase.co";
+  }
   return [error.message, error.code && `(code ${error.code})`, error.details, error.hint]
     .filter(Boolean)
     .join(" ");
