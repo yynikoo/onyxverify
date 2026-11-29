@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Badge } from "./Badge";
+import { StarAmount } from "./StarIcon";
 import { TIERS, getTier, type TierId } from "@/lib/tiers";
 
 interface AdminUser {
@@ -35,7 +36,7 @@ function UserAdmin() {
   const [query, setQuery] = useState("");
   const [user, setUser] = useState<AdminUser | null>(null);
   const [amount, setAmount] = useState("");
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: ReactNode } | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function find(e: FormEvent) {
@@ -67,7 +68,15 @@ function UserAdmin() {
         body: JSON.stringify({ telegramId: user.telegramId, delta: sign * value }),
       });
       setUser({ ...user, balance: data.balance });
-      setMsg({ ok: true, text: `${sign > 0 ? "Gave" : "Removed"} ${value} ⭐. New balance: ${data.balance} ⭐` });
+      setMsg({
+        ok: true,
+        text: (
+          <>
+            {sign > 0 ? "Gave" : "Removed"} <StarAmount value={value} />. New balance:{" "}
+            <StarAmount value={data.balance} />
+          </>
+        ),
+      });
       setAmount("");
     } catch (err) {
       setMsg({ ok: false, text: (err as Error).message });
@@ -87,13 +96,13 @@ function UserAdmin() {
       {user && (
         <>
           <div className="row-between found">
-            <span>
+            <span className="truncate">
               <strong>{user.name ?? "User"}</strong>{" "}
               <span className="muted small">{user.username ? `@${user.username}` : user.telegramId}</span>
             </span>
-            <span>{user.balance} ⭐</span>
+            <StarAmount value={user.balance} />
           </div>
-          <div className="search">
+          <div className="admin-actions">
             <input
               inputMode="numeric"
               placeholder="Amount"
@@ -117,7 +126,7 @@ function UserAdmin() {
 function ChannelAdmin() {
   const [query, setQuery] = useState("");
   const [channel, setChannel] = useState<AdminChannel | null>(null);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: ReactNode } | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function find(e: FormEvent) {

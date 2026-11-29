@@ -4,6 +4,7 @@ import { BalanceTab } from "@/components/BalanceTab";
 import { ChannelsTab, type ChannelView } from "@/components/ChannelsTab";
 import { LogoutButton } from "@/components/LogoutButton";
 import { SessionSync } from "@/components/SessionSync";
+import { StarAmount } from "@/components/StarIcon";
 import { TelegramLogin } from "@/components/TelegramLogin";
 import { isAdmin } from "@/lib/admin";
 import { channelPageUrl, listOwnedChannels, type OwnedChannel } from "@/lib/channels";
@@ -64,7 +65,9 @@ function AccountPanel({ user, botUsername, admin }: { user: UserRecord; botUsern
       <dl className="details">
         <div>
           <dt>Balance</dt>
-          <dd>{(user.balance_stars ?? 0).toLocaleString("en-US")} ⭐</dd>
+          <dd>
+            <StarAmount value={user.balance_stars ?? 0} />
+          </dd>
         </div>
         <div>
           <dt>Telegram ID</dt>

@@ -88,7 +88,7 @@ export function createBot(): Bot {
     await rememberUser(ctx);
     try {
       const balance = (await getUserByTelegramId(ctx.from.id))?.balance_stars ?? 0;
-      await ctx.reply(`Your balance: ${balance} ⭐`, { reply_markup: siteKeyboard(ctx) });
+      await ctx.reply(`Your balance: ${balance} Stars`, { reply_markup: siteKeyboard(ctx) });
     } catch (err) {
       console.error("[bot] failed to load balance", err);
       await ctx.reply("Sorry, I couldn't load your balance right now. Please try again later.");
@@ -141,8 +141,8 @@ export function createBot(): Bot {
       const balance = (await getUserByTelegramId(ctx.from.id))?.balance_stars ?? 0;
       await ctx.reply(
         credited
-          ? `✅ Added ${payment.total_amount} ⭐ to your balance. New balance: ${balance} ⭐`
-          : `This payment was already added. Balance: ${balance} ⭐`,
+          ? `✅ Added ${payment.total_amount} Stars to your balance. New balance: ${balance} Stars`
+          : `This payment was already added. Balance: ${balance} Stars`,
         { reply_markup: siteKeyboard(ctx) },
       );
     } catch (err) {

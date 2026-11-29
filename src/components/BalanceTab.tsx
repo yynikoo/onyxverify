@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { StarAmount } from "./StarIcon";
 
 interface Props {
   balance: number;
@@ -71,7 +72,7 @@ export function BalanceTab({ balance: initialBalance, presets, min, max, history
         setStatus({ kind: "busy", text: "Payment received, updating balance…" });
         const updated = await waitForBalanceAbove(balance);
         if (updated !== null) setBalance(updated);
-        setStatus({ kind: "ok", text: `Added ${chosen} ⭐` });
+        setStatus({ kind: "ok", text: `Added ${chosen} Stars` });
         router.refresh();
       } else if (result === "cancelled") {
         setStatus({ kind: "idle" });
@@ -89,7 +90,7 @@ export function BalanceTab({ balance: initialBalance, presets, min, max, history
       <div className="card balance-card">
         <p className="muted small">Your balance</p>
         <p className="balance">
-          {balance.toLocaleString("en-US")} <span aria-label="Stars">⭐</span>
+          <StarAmount value={balance} />
         </p>
       </div>
 
@@ -105,7 +106,7 @@ export function BalanceTab({ balance: initialBalance, presets, min, max, history
                 setAmount(p);
               }}
             >
-              {p} ⭐
+              <StarAmount value={p} />
             </button>
           ))}
         </div>
@@ -120,7 +121,15 @@ export function BalanceTab({ balance: initialBalance, presets, min, max, history
           />
         </label>
         <button className="button block" disabled={!validAmount || status.kind === "busy"} onClick={topUp}>
-          {status.kind === "busy" ? status.text : validAmount ? `Top up ${chosen} ⭐` : `Enter ${min}–${max}`}
+          {status.kind === "busy" ? (
+            status.text
+          ) : validAmount ? (
+            <>
+              Top up <StarAmount value={chosen} />
+            </>
+          ) : (
+            `Enter ${min}–${max}`
+          )}
         </button>
         {status.kind === "ok" && <p className="success small">{status.text}</p>}
         {status.kind === "error" && <p className="error small">{status.text}</p>}
@@ -132,7 +141,9 @@ export function BalanceTab({ balance: initialBalance, presets, min, max, history
           <ul className="list">
             {history.map((h) => (
               <li key={h.id}>
-                <span>+{h.amount} ⭐</span>
+                <span>
+                  +<StarAmount value={h.amount} />
+                </span>
                 <span className="muted small">
                   {h.paidAt ? new Date(h.paidAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : ""}
                 </span>

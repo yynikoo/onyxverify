@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge } from "./Badge";
+import { StarAmount } from "./StarIcon";
 import { getTier, tierRank, TIERS, type TierId } from "@/lib/tiers";
 
 export interface ChannelView {
@@ -45,7 +46,7 @@ function ChannelCard({ channel, balance }: { channel: ChannelView; balance: numb
 
   async function buy(tier: TierId) {
     const price = getTier(tier)!.price;
-    if (!(await confirmAsync(`Buy ${getTier(tier)!.name} verification for ${price} ⭐?`))) return;
+    if (!(await confirmAsync(`Buy ${getTier(tier)!.name} verification for ${price} Stars?`))) return;
     setBusy(tier);
     setError(null);
     const res = await fetch("/api/channels/buy", {
@@ -126,14 +127,18 @@ function ChannelCard({ channel, balance }: { channel: ChannelView; balance: numb
                 <Badge tier={tier.id} size={44} />
                 <span className="tier-name">{tier.name}</span>
                 <span className="small">
-                  {owned ? "Included" : busy === tier.id ? "Buying…" : `${tier.price} ⭐`}
+                  {owned ? "Included" : busy === tier.id ? "Buying…" : <StarAmount value={tier.price} />}
                 </span>
               </button>
             );
           })}
         </div>
       )}
-      {open && <p className="muted small">Your balance: {balance} ⭐. Buying replaces the badge with a higher one.</p>}
+      {open && (
+        <p className="muted small">
+          Your balance: <StarAmount value={balance} />. Buying replaces the badge with a higher one.
+        </p>
+      )}
       {error && <p className="error small">{error}</p>}
     </li>
   );

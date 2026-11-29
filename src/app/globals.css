@@ -484,6 +484,83 @@ h2 {
   border-color: color-mix(in srgb, var(--danger) 50%, transparent);
 }
 
+/* Let grid/flex children shrink below their content width so long text truncates instead of
+   pushing the layout wider than the screen. */
+.shell,
+.panel,
+.stack > *,
+.card > *,
+.channel-card > *,
+.row-between > *,
+.link-row > * {
+  min-width: 0;
+}
+
+.link-row a {
+  flex: 1;
+}
+
+.link-row .chip,
+.row-between > .chip {
+  flex-shrink: 0;
+}
+
+.admin-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.admin-actions input {
+  grid-column: 1 / -1;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+@media (max-width: 360px) {
+  .shell {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .card {
+    padding: 16px;
+  }
+  .tab {
+    font-size: 13px;
+    padding: 8px 2px;
+  }
+  .tier-grid {
+    gap: 6px;
+  }
+  .tier {
+    padding: 10px 4px;
+  }
+}
+
+.star-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: -0.14em;
+}
+
+.star-amount {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
 .switch-overlay {
   position: fixed;
   inset: 0;

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/Badge";
+import { StarAmount } from "@/components/StarIcon";
 import { getChannelBySlug, getChannelHistory, type ChannelHistoryItem } from "@/lib/channels";
 import { env } from "@/lib/env";
 import { getTier } from "@/lib/tiers";
@@ -79,8 +80,12 @@ export default async function ChannelPage({ params }: Params) {
                   {item.tier ? <Badge tier={item.tier} size={22} /> : <span className="history-dot" aria-hidden />}
                   <span>{historyLabel(item)}</span>
                 </span>
-                <span className="muted small">
-                  {item.price_stars > 0 ? `${item.price_stars} ⭐ · ` : ""}
+                <span className="muted small nowrap">
+                  {item.price_stars > 0 && (
+                    <>
+                      <StarAmount value={item.price_stars} /> ·{" "}
+                    </>
+                  )}
                   {formatDate(item.created_at)}
                 </span>
               </li>
