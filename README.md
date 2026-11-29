@@ -46,8 +46,13 @@ menu button to **Site**.
    `supabase/migrations/0001_telegram_users.sql` into the Supabase SQL editor.
 4. In **@BotFather**: `/setdomain` → your site's domain (required for the Login Widget).
 5. Deploy the site with the same environment variables. `NEXT_PUBLIC_SITE_URL` must be the public `https://` URL.
-6. Configure the bot: `npm run bot:setup` (webhook mode) or `npm run bot:setup -- --polling` and then
-   `npm run bot:polling` on your server.
+6. Configure the bot:
+   - **Vercel production:** automatic. On startup the site points the webhook, commands and the
+     "Site" menu button at its production domain (`src/instrumentation.ts`). Preview deployments are skipped.
+   - **Other hosts:** `npm run bot:setup`, or `npm run bot:setup -- --polling` and then `npm run bot:polling`.
+7. Optional, so tapping the bot opens the site straight away: in @BotFather → your bot → **Bot Settings →
+   Configure Mini App → Enable Mini App**, and enter the same URL. The bot's profile then shows an **Open**
+   button, and `https://t.me/<bot>?startapp` opens the site directly in Telegram.
 
 ## Local development
 

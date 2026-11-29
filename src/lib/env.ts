@@ -27,8 +27,15 @@ export const env = {
   get telegramBotUsername() {
     return required("NEXT_PUBLIC_TELEGRAM_BOT_USERNAME").replace(/^@/, "");
   },
+  /**
+   * Public https URL of the site. NEXT_PUBLIC_SITE_URL wins; on Vercel it falls back to
+   * the project's production domain (VERCEL_PROJECT_PRODUCTION_URL, set by Vercel).
+   */
   get siteUrl() {
-    const url = required("NEXT_PUBLIC_SITE_URL").replace(/\/+$/, "");
+    const vercelDomain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    const raw = process.env.NEXT_PUBLIC_SITE_URL || (vercelDomain ? `https://${vercelDomain}` : "");
+    if (!raw) throw new Error("Missing required environment variable: NEXT_PUBLIC_SITE_URL");
+    const url = raw.replace(/\/+$/, "");
     if (!url.startsWith("https://")) {
       throw new Error("NEXT_PUBLIC_SITE_URL must be an https:// URL (Telegram requires https for buttons)");
     }
