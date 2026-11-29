@@ -4,6 +4,7 @@ import { BOT_COMMANDS, webhookSecret } from "./bot";
 
 export interface SyncResult {
   username?: string;
+  siteUrl: string;
   webhookUrl?: string;
   changed: string[];
 }
@@ -16,38 +17,43 @@ export interface SyncResult {
 export async function syncBotConfig(opts: { webhook: boolean; force?: boolean }): Promise<SyncResult> {
   const api = new Api(env.telegramBotToken);
   const siteUrl = env.siteUrl;
+  const webhookUrl = opts.webhook ? `${siteUrl}/api/telegram/webhook` : undefined;
   const changed: string[] = [];
-  const me = await api.getMe();
 
-  let webhookUrl: string | undefined;
-  if (opts.webhook) {
-    webhookUrl = `${siteUrl}/api/telegram/webhook`;
-    const info = await api.getWebhookInfo();
-    if (opts.force || info.url !== webhookUrl) {
-      await api.setWebhook(webhookUrl, {
+  const [me, info, menu, commands] = await Promise.all([
+    api.getMe(),
+    api.getWebhookInfo(),
+    api.getChatMenuButton(),
+    api.getMyCommands(),
+  ]);
+
+  const writes: Promise<unknown>[] = [];
+
+  if (webhookUrl && (opts.force || info.url !== webhookUrl)) {
+    writes.push(
+      api.setWebhook(webhookUrl, {
         secret_token: webhookSecret(),
         allowed_updates: ["message", "callback_query"],
-      });
-      changed.push("webhook");
-    }
+      }),
+    );
+    changed.push("webhook");
   }
 
-  const menu = await api.getChatMenuButton();
   if (opts.force || menu.type !== "web_app" || menu.web_app.url !== siteUrl || menu.text !== "Site") {
-    await api.setChatMenuButton({
-      menu_button: { type: "web_app", text: "Site", web_app: { url: siteUrl } },
-    });
+    writes.push(
+      api.setChatMenuButton({ menu_button: { type: "web_app", text: "Site", web_app: { url: siteUrl } } }),
+    );
     changed.push("menu button");
   }
 
-  const commands = await api.getMyCommands();
-  const same =
+  const sameCommands =
     commands.length === BOT_COMMANDS.length &&
     BOT_COMMANDS.every((c, i) => commands[i]?.command === c.command && commands[i]?.description === c.description);
-  if (opts.force || !same) {
-    await api.setMyCommands(BOT_COMMANDS);
+  if (opts.force || !sameCommands) {
+    writes.push(api.setMyCommands(BOT_COMMANDS));
     changed.push("commands");
   }
 
-  return { username: me.username, webhookUrl, changed };
+  await Promise.all(writes);
+  return { username: me.username, siteUrl, webhookUrl, changed };
 }
