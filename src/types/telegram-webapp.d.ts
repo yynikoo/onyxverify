@@ -1,6 +1,8 @@
 /** Minimal typings for the parts of telegram-web-app.js this app uses. */
 interface TelegramWebApp {
   initData: string;
+  /** Parsed initData. Not trusted: only used to notice an account switch; the server verifies initData. */
+  initDataUnsafe?: { user?: { id: number } };
   colorScheme?: "light" | "dark";
   ready: () => void;
   expand: () => void;

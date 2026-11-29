@@ -484,6 +484,15 @@ h2 {
   border-color: color-mix(in srgb, var(--danger) 50%, transparent);
 }
 
+.switch-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+}
+
 /* ---------- Buttons ---------- */
 
 .button {

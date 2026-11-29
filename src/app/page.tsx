@@ -3,6 +3,7 @@ import { AppTabs, type TabDef } from "@/components/AppTabs";
 import { BalanceTab } from "@/components/BalanceTab";
 import { ChannelsTab, type ChannelView } from "@/components/ChannelsTab";
 import { LogoutButton } from "@/components/LogoutButton";
+import { SessionSync } from "@/components/SessionSync";
 import { TelegramLogin } from "@/components/TelegramLogin";
 import { isAdmin } from "@/lib/admin";
 import { channelPageUrl, listOwnedChannels, type OwnedChannel } from "@/lib/channels";
@@ -144,6 +145,7 @@ export default async function HomePage() {
 
   return (
     <main className="shell">
+      <SessionSync currentTelegramId={user.telegram_id} />
       <AppTabs tabs={tabs} />
     </main>
   );
