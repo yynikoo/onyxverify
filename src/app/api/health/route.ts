@@ -21,6 +21,45 @@ function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/** Check each piece the Stars top-up flow needs (migration 0002 and its grants). */
+async function checkPayments(): Promise<Record<string, unknown>> {
+  const db = supabaseAdmin();
+  const result: Record<string, unknown> = {};
+
+  const balance = await db.from("telegram_users").select("balance_stars").limit(1);
+  result.balanceColumn = balance.error ? { error: balance.error.message } : "ok";
+
+  const table = await db.from("star_payments").select("status");
+  if (table.error) {
+    result.paymentsTable = { error: table.error.message };
+  } else {
+    const rows = (table.data ?? []) as { status: string }[];
+    result.paymentsTable = "ok";
+    result.pending = rows.filter((r) => r.status === "pending").length;
+    result.paid = rows.filter((r) => r.status === "paid").length;
+  }
+
+  // Calling the credit function with a payload that can't exist should fail with "Unknown invoice payload".
+  const rpc = await db.rpc("credit_star_payment", {
+    p_payload: "health-check-nonexistent",
+    p_charge_id: "health-check",
+    p_telegram_id: 0,
+    p_amount: 1,
+  });
+  result.creditFunction = rpc.error?.message.includes("Unknown invoice payload")
+    ? "ok"
+    : { error: rpc.error?.message ?? "unexpected success" };
+
+  try {
+    const { transactions } = await new Api(env.telegramBotToken).getStarTransactions({ limit: 100 });
+    result.telegramStarTransactions = transactions.length;
+  } catch (err) {
+    result.telegramStarTransactions = { error: message(err) };
+  }
+
+  return result;
+}
+
 /**
  * GET /api/health: setup diagnostics. Reports only whether each variable is set
  * (never its value), and re-syncs the bot webhook/menu button if they drifted.
@@ -62,6 +101,8 @@ export async function GET() {
   } catch (err) {
     report.database = { error: message(err) };
   }
+
+  report.payments = await checkPayments();
 
   return NextResponse.json(report, { headers: { "Cache-Control": "no-store" } });
 }

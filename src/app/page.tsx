@@ -5,7 +5,7 @@ import { TelegramLogin } from "@/components/TelegramLogin";
 import { channelLink, listChannels, type Channel } from "@/lib/channels";
 import { getCurrentUser } from "@/lib/current-user";
 import { env } from "@/lib/env";
-import { listRecentPayments, MAX_TOP_UP, MIN_TOP_UP, TOP_UP_PRESETS, type StarPayment } from "@/lib/payments";
+import { listRecentPayments, tryReconcile, MAX_TOP_UP, MIN_TOP_UP, TOP_UP_PRESETS, type StarPayment } from "@/lib/payments";
 import type { UserRecord } from "@/lib/users";
 
 export const dynamic = "force-dynamic";
@@ -122,7 +122,12 @@ function AccountPanel({ user, botUsername }: { user: UserRecord; botUsername: st
 }
 
 export default async function HomePage() {
-  const user = await getCurrentUser();
+  let user = await getCurrentUser();
+  if (user) {
+    // Credit any paid top-ups the bot missed, then re-read the balance.
+    await tryReconcile(user.telegram_id);
+    user = (await getCurrentUser()) ?? user;
+  }
   const botUsername = env.telegramBotUsername;
 
   if (!user) {

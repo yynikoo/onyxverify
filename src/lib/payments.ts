@@ -75,6 +75,53 @@ export async function creditPayment(args: {
   return data === true;
 }
 
+/**
+ * Safety net for missed bot updates: compare this user's pending top-ups with the bot's
+ * Star transactions on Telegram and credit any that were actually paid.
+ * Returns how many payments were credited.
+ */
+export async function reconcilePendingPayments(telegramId: number): Promise<number> {
+  const since = new Date(Date.now() - 1000 * 60 * 60 * 24 * 30).toISOString();
+  const { data, error } = await supabaseAdmin()
+    .from("star_payments")
+    .select("*")
+    .eq("telegram_id", telegramId)
+    .eq("status", "pending")
+    .gte("created_at", since);
+  if (error) throw new Error(`Failed to load pending payments: ${error.message}`);
+  const pending = new Map(((data as StarPayment[]) ?? []).map((p) => [p.invoice_payload, p]));
+  if (pending.size === 0) return 0;
+
+  const api = new Api(env.telegramBotToken);
+  let credited = 0;
+  // Transactions come oldest first; page through (up to 2,000) looking for our payloads.
+  for (let offset = 0; offset < 2000 && pending.size > 0; offset += 100) {
+    const { transactions } = await api.getStarTransactions({ offset, limit: 100 });
+    for (const tx of transactions) {
+      const source = tx.source;
+      if (source?.type !== "user" || !source.invoice_payload) continue;
+      const payment = pending.get(source.invoice_payload);
+      if (!payment || source.user.id !== telegramId || tx.amount !== payment.amount) continue;
+      if (await creditPayment({ payload: payment.invoice_payload, chargeId: tx.id, telegramId, amount: payment.amount })) {
+        credited++;
+      }
+      pending.delete(payment.invoice_payload);
+    }
+    if (transactions.length < 100) break;
+  }
+  return credited;
+}
+
+/** Run reconciliation without ever breaking the caller. */
+export async function tryReconcile(telegramId: number): Promise<void> {
+  try {
+    const n = await reconcilePendingPayments(telegramId);
+    if (n > 0) console.log(`[payments] reconciled ${n} missed payment(s) for ${telegramId}`);
+  } catch (err) {
+    console.error("[payments] reconcile failed", err);
+  }
+}
+
 export async function listRecentPayments(telegramId: number, limit = 10): Promise<StarPayment[]> {
   const { data, error } = await supabaseAdmin()
     .from("star_payments")
