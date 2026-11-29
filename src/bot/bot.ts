@@ -5,7 +5,7 @@ import { consumeAdsIntent, enableAdsForChannel, hasAdsIntent } from "../lib/ads"
 import { registerChannel } from "../lib/channels";
 import { creditPayment, getPaymentByPayload, STARS_CURRENCY } from "../lib/payments";
 import { getUserByTelegramId, upsertTelegramUser } from "../lib/users";
-import { registerAdFlow, resumeAdFlowAfterPayment, startAdFlow } from "./ads-flow";
+import { checkAdCheckout, handleAdPayment, registerAdFlow, startAdFlow } from "./ads-flow";
 
 export const BOT_COMMANDS = [
   { command: "start", description: "Start OnyxVerify" },
@@ -122,7 +122,12 @@ export function createBot(): Bot {
         payment.telegram_id === query.from.id &&
         payment.amount === query.total_amount &&
         query.currency === STARS_CURRENCY;
-      if (valid) {
+      if (valid && payment.purpose === "ad") {
+        // Don't take Stars for more channels than can show the ad right now.
+        const problem = await checkAdCheckout(query.from.id, payment.ad_draft?.count ?? 0);
+        if (problem) await ctx.answerPreCheckoutQuery(false, { error_message: problem });
+        else await ctx.answerPreCheckoutQuery(true);
+      } else if (valid) {
         await ctx.answerPreCheckoutQuery(true);
       } else {
         await ctx.answerPreCheckoutQuery(false, {
@@ -140,6 +145,11 @@ export function createBot(): Bot {
     const payment = ctx.message.successful_payment;
     if (payment.currency !== STARS_CURRENCY || !ctx.from) return;
     try {
+      const record = await getPaymentByPayload(payment.invoice_payload);
+      if (record?.purpose === "ad") {
+        await handleAdPayment(ctx, payment);
+        return;
+      }
       const credited = await creditPayment({
         payload: payment.invoice_payload,
         chargeId: payment.telegram_payment_charge_id,
@@ -153,12 +163,10 @@ export function createBot(): Bot {
           : `This payment was already added. Balance: ${balance} Stars`,
         { reply_markup: siteKeyboard(ctx) },
       );
-      // If this top-up was for an ad, continue the ad purchase.
-      await resumeAdFlowAfterPayment(ctx).catch((err) => console.error("[bot] resume ad flow failed", err));
     } catch (err) {
       // Telegram already charged the user, so log loudly; the charge id allows a manual fix or refund.
       console.error("[bot] FAILED TO CREDIT PAID STARS", payment.telegram_payment_charge_id, err);
-      await ctx.reply("Payment received, but we couldn't update your balance yet. Please contact /paysupport.");
+      await ctx.reply("Payment received, but something went wrong on our side. Please contact /paysupport.");
     }
   });
 

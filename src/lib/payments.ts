@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Api } from "grammy";
+import { runInBackground } from "../bot/background";
+import { deliverAdCampaign, payAdWithStars } from "./ads";
 import { env } from "./env";
 import { supabaseAdmin } from "./supabase-admin";
 
@@ -14,6 +16,8 @@ export interface StarPayment {
   telegram_id: number;
   amount: number;
   status: "pending" | "paid" | "refunded";
+  purpose: "topup" | "ad";
+  ad_draft: { sourceChatId: number; sourceMessageId: number; preview: string; count: number } | null;
   invoice_payload: string;
   telegram_payment_charge_id: string | null;
   created_at: string;
@@ -81,7 +85,8 @@ export async function creditPayment(args: {
  * Returns how many payments were credited.
  */
 export async function reconcilePendingPayments(telegramId: number): Promise<number> {
-  const since = new Date(Date.now() - 1000 * 60 * 60 * 24 * 30).toISOString();
+  // Recent only: unpaid invoices (e.g. ad invoices never paid) stay "pending" forever.
+  const since = new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString();
   const { data, error } = await supabaseAdmin()
     .from("star_payments")
     .select("*")
@@ -102,7 +107,15 @@ export async function reconcilePendingPayments(telegramId: number): Promise<numb
       if (source?.type !== "user" || !source.invoice_payload) continue;
       const payment = pending.get(source.invoice_payload);
       if (!payment || source.user.id !== telegramId || tx.amount !== payment.amount) continue;
-      if (await creditPayment({ payload: payment.invoice_payload, chargeId: tx.id, telegramId, amount: payment.amount })) {
+      const args = { payload: payment.invoice_payload, chargeId: tx.id, telegramId, amount: payment.amount };
+      if (payment.purpose === "ad") {
+        // A paid ad the bot missed: create the campaign and post it.
+        const campaignId = await payAdWithStars(args);
+        if (campaignId !== null) {
+          credited++;
+          runInBackground(() => deliverAdCampaign(campaignId));
+        }
+      } else if (await creditPayment(args)) {
         credited++;
       }
       pending.delete(payment.invoice_payload);
@@ -128,6 +141,7 @@ export async function listRecentPayments(telegramId: number, limit = 10): Promis
     .select("*")
     .eq("telegram_id", telegramId)
     .eq("status", "paid")
+    .eq("purpose", "topup") // ad payments show in the Ads tab, not as top-ups
     .order("paid_at", { ascending: false })
     .limit(limit);
   if (error) throw new Error(`Failed to load payments: ${error.message}`);

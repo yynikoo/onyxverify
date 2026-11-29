@@ -153,7 +153,7 @@ export function AdsTab({ available, pricePerChannel, ownerReward, earnings, chan
         <p className="muted small">
           {available === 0
             ? "No channels are accepting ads right now."
-            : `In the bot, send your ad and choose 1–${available} channels.`}
+            : `In the bot, send your ad, choose 1–${available} channels and pay with Telegram Stars.`}
         </p>
       </div>
 

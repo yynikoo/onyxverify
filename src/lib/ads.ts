@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Api, GrammyError } from "grammy";
 import { friendlyDbError } from "./channels";
 import { env } from "./env";
@@ -50,7 +51,52 @@ async function pickAdChannels(advertiserId: number, limit: number): Promise<Elig
   return (data as EligibleChannel[]) ?? [];
 }
 
-/** Pay for a campaign from the balance. Throws a friendly error (e.g. not enough Stars). */
+export interface AdDraftPayload {
+  sourceChatId: number;
+  sourceMessageId: number;
+  preview: string;
+  count: number;
+}
+
+/**
+ * Record a pending Stars payment for an ad (purpose "ad"). Returns the invoice payload and the
+ * price; the bot then sends the Telegram Stars invoice for it.
+ */
+export async function createAdPayment(advertiserId: number, draft: AdDraftPayload): Promise<{ payload: string; amount: number }> {
+  const amount = draft.count * AD_PRICE_PER_CHANNEL;
+  const payload = randomUUID();
+  const { error } = await supabaseAdmin()
+    .from("star_payments")
+    .insert({
+      telegram_id: advertiserId,
+      amount,
+      invoice_payload: payload,
+      purpose: "ad",
+      ad_draft: { ...draft, preview: draft.preview.slice(0, 200) },
+    });
+  if (error) throw new Error(`Failed to create ad payment: ${error.message}`);
+  return { payload, amount };
+}
+
+/** Telegram confirmed an ad payment: create its campaign (idempotent). Returns the campaign id. */
+export async function payAdWithStars(args: {
+  payload: string;
+  chargeId: string;
+  telegramId: number;
+  amount: number;
+}): Promise<number | null> {
+  const { data, error } = await supabaseAdmin().rpc("pay_ad_with_stars", {
+    p_payload: args.payload,
+    p_charge_id: args.chargeId,
+    p_telegram_id: args.telegramId,
+    p_amount: args.amount,
+    p_price: AD_PRICE_PER_CHANNEL,
+  });
+  if (error) throw new Error(`Failed to record ad payment: ${error.message}`);
+  return data === null ? null : Number(data);
+}
+
+/** Pay for a campaign from the balance (kept for admin/legacy use). Throws a friendly error (e.g. not enough Stars). */
 export async function createAdCampaign(args: {
   advertiserId: number;
   sourceChatId: number;
@@ -92,7 +138,9 @@ async function markChannelGone(chatId: number): Promise<void> {
  * Post a paid campaign: copy the advertiser's message into eligible channels, paying each
  * owner, skipping channels the bot lost access to, then refund whatever couldn't be placed.
  */
-export async function deliverAdCampaign(campaignId: number): Promise<{ delivered: number; refunded: number }> {
+export async function deliverAdCampaign(
+  campaignId: number,
+): Promise<{ delivered: number; refunded: number; refundedViaTelegram: boolean }> {
   const db = supabaseAdmin();
   const { data: campaign, error } = await db.from("ad_campaigns").select("*").eq("id", campaignId).single();
   if (error || !campaign) throw new Error(`Campaign ${campaignId} not found`);
@@ -123,9 +171,32 @@ export async function deliverAdCampaign(campaignId: number): Promise<{ delivered
     await new Promise((r) => setTimeout(r, 60)); // stay well under Telegram's rate limits
   }
 
-  const { data: refund, error: finErr } = await db.rpc("finish_ad_campaign", { p_campaign: campaignId });
+  // Paid with Stars and nothing could be posted: refund the Stars through Telegram.
+  // (Telegram only refunds whole payments, so a partial shortfall goes to the balance instead.)
+  let refundedViaTelegram = false;
+  if (delivered === 0 && campaign.paid_with === "stars" && campaign.star_payment_id) {
+    const { data: payment } = await db
+      .from("star_payments")
+      .select("telegram_payment_charge_id")
+      .eq("id", campaign.star_payment_id)
+      .maybeSingle();
+    if (payment?.telegram_payment_charge_id) {
+      try {
+        await api.refundStarPayment(campaign.advertiser_telegram_id, payment.telegram_payment_charge_id);
+        await db.from("star_payments").update({ status: "refunded" }).eq("id", campaign.star_payment_id);
+        refundedViaTelegram = true;
+      } catch (err) {
+        console.error("[ads] Stars refund failed, refunding to balance instead", campaignId, err);
+      }
+    }
+  }
+
+  const { data: refund, error: finErr } = await db.rpc("finish_ad_campaign", {
+    p_campaign: campaignId,
+    p_to_balance: !refundedViaTelegram,
+  });
   if (finErr) throw new Error(`Failed to finish campaign: ${finErr.message}`);
-  return { delivered, refunded: Number(refund ?? 0) };
+  return { delivered, refunded: Number(refund ?? 0), refundedViaTelegram };
 }
 
 export async function listCampaigns(advertiserId: number, limit = 10): Promise<AdCampaign[]> {
