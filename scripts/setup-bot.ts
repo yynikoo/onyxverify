@@ -1,6 +1,6 @@
 /**
  * Manual bot configuration. On Vercel production this runs automatically
- * (src/instrumentation.ts); use this script for other hosts or to force an update.
+ * (src/bot/ensure.ts); use this script for other hosts or to force an update.
  *
  *   npm run bot:setup              # webhook mode (site hosts the bot)
  *   npm run bot:setup -- --polling # no webhook; run `npm run bot:polling`

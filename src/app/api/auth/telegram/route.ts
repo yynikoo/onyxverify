@@ -37,6 +37,7 @@ export async function POST(request: NextRequest) {
     }
   } catch (err) {
     if (err instanceof TelegramAuthError) {
+      console.warn(`[auth] rejected login: ${err.message}`);
       return NextResponse.json({ error: err.message }, { status: 401 });
     }
     throw err;

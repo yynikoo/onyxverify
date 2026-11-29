@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { ensureBotSynced } from "@/bot/ensure";
 import { AdminTab } from "@/components/AdminTab";
 import { AppTabs, type TabDef } from "@/components/AppTabs";
 import { BalanceTab } from "@/components/BalanceTab";
@@ -90,6 +92,7 @@ function AccountPanel({ user, botUsername, admin }: { user: UserRecord; botUsern
 }
 
 export default async function HomePage() {
+  after(ensureBotSynced); // after the page is sent, so it never slows loading or login
   let user = await getCurrentUser();
   if (user) {
     // Credit any paid top-ups the bot missed, then re-read the balance.

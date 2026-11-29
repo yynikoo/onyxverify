@@ -1,6 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { webhookCallback } from "grammy";
+import { after } from "next/server";
 import { createBot, webhookSecret } from "@/bot/bot";
+import { ensureBotSynced } from "@/bot/ensure";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,6 +24,7 @@ export async function POST(request: Request) {
   if (!hasValidSecret(request)) {
     return new Response("unauthorized", { status: 401 });
   }
+  after(ensureBotSynced);
   handler ??= webhookCallback(createBot(), "std/http", { secretToken: webhookSecret() });
   return handler(request);
 }
