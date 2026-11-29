@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge } from "./Badge";
 import { StarAmount } from "./StarIcon";
+import { addBotToChannelUrl } from "@/lib/telegram-links";
 import { getTier, tierRank, TIERS, type TierId } from "@/lib/tiers";
 
 export interface ChannelView {
@@ -146,8 +147,8 @@ function ChannelCard({ channel, balance }: { channel: ChannelView; balance: numb
 
 export function ChannelsTab({ channels, balance, botUsername }: Props) {
   const router = useRouter();
-  // Ask for "Post messages" up front so the channel can also show ads.
-  const addUrl = `https://t.me/${botUsername}?startchannel&admin=post_messages`;
+  // Asks for "Post messages" and "Delete messages" up front.
+  const addUrl = addBotToChannelUrl(botUsername);
 
   return (
     <div className="stack">

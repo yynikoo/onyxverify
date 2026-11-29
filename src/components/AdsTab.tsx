@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { StarAmount } from "./StarIcon";
+import { addBotToChannelUrl } from "@/lib/telegram-links";
 
 export interface AdChannelView {
   chatId: number;
@@ -105,7 +106,7 @@ function AddAdsChannel({ botUsername }: { botUsername: string }) {
       setState("error");
       return;
     }
-    const url = `https://t.me/${botUsername}?startchannel&admin=post_messages`;
+    const url = addBotToChannelUrl(botUsername);
     const webApp = window.Telegram?.WebApp;
     if (webApp?.initData && webApp.openTelegramLink) webApp.openTelegramLink(url); // inside Telegram only
     else window.open(url, "_blank");
@@ -119,7 +120,7 @@ function AddAdsChannel({ botUsername }: { botUsername: string }) {
       </button>
       {state === "waiting" && (
         <div className="row-between">
-          <p className="muted small">Pick your channel in Telegram and allow &quot;Post messages&quot;. Ads switch on automatically.</p>
+          <p className="muted small">Pick your channel in Telegram and allow &quot;Post messages&quot; and &quot;Delete messages&quot;. Ads switch on automatically.</p>
           <button className="chip" onClick={() => router.refresh()}>
             Refresh
           </button>
