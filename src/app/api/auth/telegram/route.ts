@@ -42,11 +42,20 @@ export async function POST(request: NextRequest) {
     throw err;
   }
 
-  const user = await upsertTelegramUser(telegramUser, { markLogin: true });
-  const token = await createSessionToken({
-    telegramId: user.telegram_id,
-    username: user.username ?? undefined,
-  });
+  let user: Awaited<ReturnType<typeof upsertTelegramUser>>;
+  let token: string;
+  try {
+    user = await upsertTelegramUser(telegramUser, { markLogin: true });
+    token = await createSessionToken({
+      telegramId: user.telegram_id,
+      username: user.username ?? undefined,
+    });
+  } catch (err) {
+    // These messages name a missing variable or a database problem, never a secret value.
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error("[auth] login failed after signature check", err);
+    return NextResponse.json({ error: `Server setup problem: ${detail}` }, { status: 500 });
+  }
 
   const response = NextResponse.json({
     ok: true,
