@@ -90,11 +90,51 @@ function ChannelToggle({ channel }: { channel: AdChannelView }) {
   );
 }
 
+/**
+ * Adds the bot to a channel for ads. Telegram doesn't tell the bot which button was used, so first
+ * record the intent; the bot then switches ads on for the channel the user picks.
+ */
+function AddAdsChannel({ botUsername }: { botUsername: string }) {
+  const router = useRouter();
+  const [state, setState] = useState<"idle" | "busy" | "waiting" | "error">("idle");
+
+  async function add() {
+    setState("busy");
+    const res = await fetch("/api/ads/intent", { method: "POST", credentials: "include" });
+    if (!res.ok) {
+      setState("error");
+      return;
+    }
+    const url = `https://t.me/${botUsername}?startchannel&admin=post_messages`;
+    const webApp = window.Telegram?.WebApp;
+    if (webApp?.initData && webApp.openTelegramLink) webApp.openTelegramLink(url); // inside Telegram only
+    else window.open(url, "_blank");
+    setState("waiting");
+  }
+
+  return (
+    <div className="add-ads">
+      <button className="button block" disabled={state === "busy"} onClick={add}>
+        + Add ads channel
+      </button>
+      {state === "waiting" && (
+        <div className="row-between">
+          <p className="muted small">Pick your channel in Telegram and allow &quot;Post messages&quot;. Ads switch on automatically.</p>
+          <button className="chip" onClick={() => router.refresh()}>
+            Refresh
+          </button>
+        </div>
+      )}
+      {state === "error" && <p className="error small">Couldn&apos;t start. Please try again.</p>}
+    </div>
+  );
+}
+
 export function AdsTab({ available, pricePerChannel, ownerReward, earnings, channels, campaigns, botUsername }: Props) {
   function buyAds() {
     const url = `https://t.me/${botUsername}?start=ad`;
     const webApp = window.Telegram?.WebApp;
-    if (webApp?.openTelegramLink) webApp.openTelegramLink(url);
+    if (webApp?.initData && webApp.openTelegramLink) webApp.openTelegramLink(url); // inside Telegram only
     else window.open(url, "_blank");
   }
 
@@ -125,7 +165,7 @@ export function AdsTab({ available, pricePerChannel, ownerReward, earnings, chan
           Earn <StarAmount value={ownerReward} /> for every ad posted in your channel.
         </p>
         {channels.length === 0 ? (
-          <p className="muted small">Add the bot to a channel you own (Channels tab) to earn from ads.</p>
+          <p className="muted small">No channels yet. Add one below to start earning from ads.</p>
         ) : (
           <ul className="list ad-channels">
             {channels.map((c) => (
@@ -133,6 +173,7 @@ export function AdsTab({ available, pricePerChannel, ownerReward, earnings, chan
             ))}
           </ul>
         )}
+        <AddAdsChannel botUsername={botUsername} />
       </div>
 
       {campaigns.length > 0 && (

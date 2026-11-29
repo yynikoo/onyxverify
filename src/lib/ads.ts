@@ -155,6 +155,40 @@ export async function getAdEarnings(ownerId: number): Promise<{ total: number; p
   return { total, perChannel };
 }
 
+const ADS_INTENT_MS = 30 * 60 * 1000;
+
+/** The user tapped "Add ads channel": the next channel they add the bot to gets ads switched on. */
+export async function markAdsIntent(userId: number): Promise<void> {
+  const { error } = await supabaseAdmin()
+    .from("telegram_users")
+    .update({ ads_intent_at: new Date().toISOString() })
+    .eq("telegram_id", userId);
+  if (error) throw new Error(error.message);
+}
+
+/** True (and cleared) if the user started "Add ads channel" in the last 30 minutes. */
+export async function consumeAdsIntent(userId: number): Promise<boolean> {
+  const db = supabaseAdmin();
+  const { data, error } = await db.from("telegram_users").select("ads_intent_at").eq("telegram_id", userId).maybeSingle();
+  if (error || !data?.ads_intent_at) return false;
+  if (Date.now() - new Date(data.ads_intent_at).getTime() > ADS_INTENT_MS) return false;
+  await db.from("telegram_users").update({ ads_intent_at: null }).eq("telegram_id", userId);
+  return true;
+}
+
+export async function hasAdsIntent(userId: number): Promise<boolean> {
+  const { data } = await supabaseAdmin().from("telegram_users").select("ads_intent_at").eq("telegram_id", userId).maybeSingle();
+  return !!data?.ads_intent_at && Date.now() - new Date(data.ads_intent_at).getTime() <= ADS_INTENT_MS;
+}
+
+export async function enableAdsForChannel(chatId: number): Promise<void> {
+  const { error } = await supabaseAdmin()
+    .from("tg_channels")
+    .update({ ads_enabled: true, updated_at: new Date().toISOString() })
+    .eq("chat_id", chatId);
+  if (error) throw new Error(error.message);
+}
+
 /** Owner turns ads on/off for their channel. Turning on needs the bot's "Post messages" right. */
 export async function setAdsEnabled(ownerId: number, chatId: number, enabled: boolean): Promise<void> {
   const db = supabaseAdmin();

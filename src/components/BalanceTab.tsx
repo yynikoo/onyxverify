@@ -33,7 +33,7 @@ async function waitForBalanceAbove(previous: number, tries = 10): Promise<number
 export function BalanceTab({ balance: initialBalance, presets, min, max, history }: Props) {
   const router = useRouter();
   const [balance, setBalance] = useState(initialBalance);
-  // Keep in sync when the server re-renders (e.g. after buying a badge in the Channels tab).
+  // Keep in sync when the server re-renders (e.g. after buying a badge in the Buy tab).
   useEffect(() => setBalance(initialBalance), [initialBalance]);
   const [amount, setAmount] = useState<number>(presets[1] ?? presets[0]);
   const [custom, setCustom] = useState("");

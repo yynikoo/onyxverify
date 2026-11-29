@@ -606,6 +606,12 @@ h2 {
   gap: 14px;
 }
 
+.add-ads {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
 .ad-channel {
   display: grid !important;
   grid-template-columns: minmax(0, 1fr); /* full width, despite .list li's space-between */

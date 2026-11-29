@@ -136,8 +136,8 @@ export default async function HomePage() {
 
   const tabs: TabDef[] = [
     {
-      id: "channels",
-      label: "Channels",
+      id: "buy",
+      label: "Buy",
       content: channels.error ? (
         <p className="error small">Channels are unavailable: {channels.error}</p>
       ) : (

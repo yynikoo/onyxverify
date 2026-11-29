@@ -23,7 +23,7 @@ interface Props {
 
 function openLink(url: string) {
   const webApp = window.Telegram?.WebApp;
-  if (url.startsWith("https://t.me/") && webApp?.openTelegramLink) webApp.openTelegramLink(url);
+  if (url.startsWith("https://t.me/") && webApp?.initData && webApp.openTelegramLink) webApp.openTelegramLink(url);
   else window.open(url, "_blank");
 }
 
@@ -152,7 +152,7 @@ export function ChannelsTab({ channels, balance, botUsername }: Props) {
   return (
     <div className="stack">
       <div className="row-between">
-        <h2 className="no-margin">Your channels</h2>
+        <h2 className="no-margin">Buy verification</h2>
         <button className="chip" onClick={() => router.refresh()}>
           Refresh
         </button>

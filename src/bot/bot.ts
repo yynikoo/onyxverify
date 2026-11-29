@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { Bot, InlineKeyboard, type Context } from "grammy";
 import { env } from "../lib/env";
+import { consumeAdsIntent, enableAdsForChannel, hasAdsIntent } from "../lib/ads";
 import { registerChannel } from "../lib/channels";
 import { creditPayment, getPaymentByPayload, STARS_CURRENCY } from "../lib/payments";
 import { getUserByTelegramId, upsertTelegramUser } from "../lib/users";
@@ -171,15 +172,32 @@ export function createBot(): Bot {
     const wasAdmin = ctx.myChatMember.old_chat_member.status === "administrator";
     try {
       const channel = await registerChannel(chat, status, canPost);
-      // Message the owner only when the bot is first added, not on every rights change.
-      if (status === "administrator" && !wasAdmin && channel.owner_telegram_id) {
-        await ctx.api
-          .sendMessage(
-            channel.owner_telegram_id,
-            `✅ "${channel.title}" was added to OnyxVerify.\nOpen the site → Channels to get a verification badge.`,
-            { reply_markup: new InlineKeyboard().webApp("Site", `${env.siteUrl}#channels`) },
-          )
+      const ownerId = channel.owner_telegram_id;
+      if (status !== "administrator" || !ownerId) return;
+      const tell = (text: string, tab: string) =>
+        ctx.api
+          .sendMessage(ownerId, text, { reply_markup: new InlineKeyboard().webApp("Site", `${env.siteUrl}#${tab}`) })
           .catch(() => {}); // owner may not have started the bot
+
+      // Added with "Add ads channel" (within the last 30 min): switch ads on.
+      if (await hasAdsIntent(ownerId)) {
+        if (canPost) {
+          await consumeAdsIntent(ownerId);
+          await enableAdsForChannel(chat.id);
+          await tell(`📣 "${channel.title}" now shows ads. You earn 1 Star for every ad posted there.`, "ads");
+        } else if (!wasAdmin) {
+          // Keep the intent: ads switch on as soon as the right is granted.
+          await tell(
+            `"${channel.title}" was added, but the bot can't post there yet. Give it the "Post messages" admin right to start showing ads.`,
+            "ads",
+          );
+        }
+        return;
+      }
+
+      // Message the owner only when the bot is first added, not on every rights change.
+      if (!wasAdmin) {
+        await tell(`✅ "${channel.title}" was added to OnyxVerify.\nOpen the site → Buy to get a verification badge.`, "buy");
       }
     } catch (err) {
       console.error("[bot] failed to register channel", chat.id, err);
