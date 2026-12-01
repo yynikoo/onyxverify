@@ -109,60 +109,89 @@ export function Intro() {
     } catch {}
 
     const canvas = canvasRef.current!;
+    const box = canvas.parentElement!; // the fixed, full-screen .intro element
     const ctx = canvas.getContext("2d")!;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    canvas.style.width = `${w}px`;
-    canvas.style.height = `${h}px`;
-    ctx.scale(dpr, dpr);
-
     const accent =
       getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#5b8cff";
-    const cx = w / 2;
-    const cy = h / 2;
-    const diag = Math.hypot(w, h);
-    const phone = w < 560;
 
-    // Text particles: start anywhere (a little beyond the edges too), settle loosely on the text.
-    const { points, size: fontSize } = textPoints(w, h, phone ? 2000 : 2600);
-    const loose = Math.max(1.5, fontSize / 30); // how far each particle sits from its exact spot
-    const particles: Particle[] = points.map((p) => {
-      const tx = p.x + rand(-loose, loose);
-      const ty = p.y + rand(-loose, loose);
-      const angle = Math.atan2(ty - cy, tx - cx) + rand(-1.3, 1.3); // mostly outward, loosely
-      const x = rand(-40, w + 40);
-      const y = rand(-40, h + 40);
-      return {
-        x,
-        y,
-        vx: rand(-0.03, 0.03),
-        vy: rand(-0.03, 0.03),
-        tx,
-        ty,
-        sx: x,
-        sy: y,
-        dx: Math.cos(angle),
-        dy: Math.sin(angle),
-        dist: Math.pow(Math.random(), 1.6) * 0.45 * diag + 20, // many short hops, a few long flights
-        phase: Math.random() * Math.PI * 2,
-        size: rand(1.2, 2.6),
-        a: rand(0.5, 1),
-      };
-    });
+    // Screen-dependent layout. Recomputed whenever the viewport changes: in Telegram the app
+    // expands / goes full screen right after opening, so the first size is not the final one.
+    let w = 0;
+    let h = 0;
+    let loose = 2;
+    const phone = (box.clientWidth || window.innerWidth) < 560;
+    const particles: Particle[] = [];
+    const dust: Dust[] = [];
 
-    // Background dust: drifts over the whole screen the entire time.
-    const dust: Dust[] = Array.from({ length: phone ? 160 : 260 }, () => ({
-      x: Math.random() * w,
-      y: Math.random() * h,
-      vx: rand(-0.025, 0.025),
-      vy: rand(-0.025, 0.025),
-      size: rand(0.8, 2),
-      a: rand(0.15, 0.55),
-      phase: Math.random() * Math.PI * 2,
-    }));
+    /** Point every particle at the text laid out for the current size. */
+    const retarget = () => {
+      const { points, size: fontSize } = textPoints(w, h, phone ? 2000 : 2600);
+      loose = Math.max(1.5, fontSize / 30); // how far each particle sits from its exact spot
+      const cx = w / 2;
+      const cy = h / 2;
+      const diag = Math.hypot(w, h);
+      if (particles.length === 0) {
+        for (let i = 0; i < points.length; i++) {
+          const x = rand(-40, w + 40);
+          const y = rand(-40, h + 40);
+          particles.push({
+            x, y, vx: rand(-0.03, 0.03), vy: rand(-0.03, 0.03), tx: 0, ty: 0, sx: x, sy: y, dx: 0, dy: 0, dist: 0,
+            phase: Math.random() * Math.PI * 2, size: rand(1.2, 2.6), a: rand(0.5, 1),
+          });
+        }
+      }
+      particles.forEach((p, i) => {
+        const pt = points.length ? points[i % points.length] : { x: cx, y: cy };
+        p.tx = pt.x + rand(-loose, loose);
+        p.ty = pt.y + rand(-loose, loose);
+        const angle = Math.atan2(p.ty - cy, p.tx - cx) + rand(-1.3, 1.3); // mostly outward, loosely
+        p.dx = Math.cos(angle);
+        p.dy = Math.sin(angle);
+        p.dist = Math.pow(Math.random(), 1.6) * 0.45 * diag + 20; // many short hops, a few long flights
+      });
+    };
+
+    const resize = () => {
+      const nw = Math.max(1, Math.round(box.clientWidth || window.innerWidth));
+      const nh = Math.max(1, Math.round(box.clientHeight || window.innerHeight));
+      if (nw === w && nh === h) return;
+      const sx = w ? nw / w : 1;
+      const sy = h ? nh / h : 1;
+      w = nw;
+      h = nh;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Stretch what's already on screen to the new size, then re-centre the text.
+      for (const d of dust) {
+        d.x *= sx;
+        d.y *= sy;
+      }
+      for (const p of particles) {
+        p.x *= sx;
+        p.y *= sy;
+        p.sx *= sx;
+        p.sy *= sy;
+      }
+      if (dust.length === 0) {
+        for (let i = 0; i < (phone ? 160 : 260); i++) {
+          dust.push({
+            x: Math.random() * w, y: Math.random() * h, vx: rand(-0.025, 0.025), vy: rand(-0.025, 0.025),
+            size: rand(0.8, 2), a: rand(0.15, 0.55), phase: Math.random() * Math.PI * 2,
+          });
+        }
+      }
+      retarget();
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(box);
+    window.addEventListener("resize", resize);
+    window.Telegram?.WebApp?.onEvent?.("viewportChanged", resize);
+    window.Telegram?.WebApp?.onEvent?.("fullscreenChanged", resize);
 
     let start = performance.now();
     let last = start;
@@ -174,6 +203,7 @@ export function Intro() {
         skipRef.current = false;
         start = now - HOLD_UNTIL; // tap: jump straight to the scatter
       }
+      resize(); // cheap no-op unless the viewport changed (covers clients that don't fire resize events)
       const t = now - start;
       const dt = Math.min(48, now - last); // ms since last frame (capped after a stall)
       last = now;
@@ -241,6 +271,10 @@ export function Intro() {
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(safety);
+      observer.disconnect();
+      window.removeEventListener("resize", resize);
+      window.Telegram?.WebApp?.offEvent?.("viewportChanged", resize);
+      window.Telegram?.WebApp?.offEvent?.("fullscreenChanged", resize);
     };
   }, []);
 
