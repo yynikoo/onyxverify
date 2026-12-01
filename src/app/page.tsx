@@ -10,7 +10,9 @@ import {
   listCampaigns,
   type AdCampaign,
 } from "@/lib/ads";
-import { AppTabs, type TabDef } from "@/components/AppTabs";
+import { AppTabs, type ProfileTab, type TabDef } from "@/components/AppTabs";
+import { InfoPanel } from "@/components/InfoPanel";
+import { AdIcon, CartIcon, InfoIcon } from "@/components/NavIcons";
 import { BalanceTab } from "@/components/BalanceTab";
 import { ChannelsTab, type ChannelView } from "@/components/ChannelsTab";
 import { LogoutButton } from "@/components/LogoutButton";
@@ -138,6 +140,7 @@ export default async function HomePage() {
     {
       id: "buy",
       label: "Buy",
+      icon: <CartIcon />,
       content: channels.error ? (
         <p className="error small">Channels are unavailable: {channels.error}</p>
       ) : (
@@ -147,6 +150,7 @@ export default async function HomePage() {
     {
       id: "ads",
       label: "Ads",
+      icon: <AdIcon />,
       content: (
         <AdsTab
           available={adsAvailable.data}
@@ -175,10 +179,18 @@ export default async function HomePage() {
         />
       ),
     },
-    {
-      id: "balance",
-      label: "Balance",
-      content: (
+    { id: "info", label: "Info", icon: <InfoIcon />, content: <InfoPanel botUsername={botUsername} /> },
+  ];
+
+  // Avatar button: profile, balance and (for admins) admin tools on one page.
+  const profile: ProfileTab = {
+    id: "account",
+    label: "Profile",
+    photoUrl: user.photo_url,
+    initial: (user.first_name ?? user.username ?? "?").charAt(0).toUpperCase(),
+    content: (
+      <div className="stack">
+        <AccountPanel user={user} botUsername={botUsername} admin={admin} />
         <BalanceTab
           balance={balance}
           presets={TOP_UP_PRESETS}
@@ -186,16 +198,20 @@ export default async function HomePage() {
           max={MAX_TOP_UP}
           history={payments.data.map((p) => ({ id: p.id, amount: p.amount, paidAt: p.paid_at }))}
         />
-      ),
-    },
-    { id: "account", label: "Account", content: <AccountPanel user={user} botUsername={botUsername} admin={admin} /> },
-  ];
-  if (admin) tabs.push({ id: "admin", label: "Admin", content: <AdminTab /> });
+        {admin && (
+          <>
+            <h2 className="section-title">Admin</h2>
+            <AdminTab />
+          </>
+        )}
+      </div>
+    ),
+  };
 
   return (
     <main className="shell">
       <SessionSync currentTelegramId={user.telegram_id} />
-      <AppTabs tabs={tabs} />
+      <AppTabs tabs={tabs} profile={profile} />
     </main>
   );
 }
