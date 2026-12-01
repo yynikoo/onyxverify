@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
 import { Badge } from "./Badge";
 import { StarAmount } from "./StarIcon";
+import type { PublicSubscription } from "@/lib/subscription-view";
 import { getTier, PLANS, planPrice, tierRank, TIERS, type PlanMonths, type TierId } from "@/lib/tiers";
 
 export interface ShopChannel {
@@ -30,8 +31,17 @@ function confirmAsync(message: string): Promise<boolean> {
 }
 
 /** Shop for one channel: choose a badge and a plan (1, 3, 6 or 12 months), then buy or renew. */
-export function ShopView({ channel, balance }: { channel: ShopChannel; balance: number }) {
+export function ShopView({
+  channel,
+  balance,
+  subscriptions,
+}: {
+  channel: ShopChannel;
+  balance: number;
+  subscriptions: PublicSubscription[];
+}) {
   const router = useRouter();
+  const [lastId, setLastId] = useState<string | null>(null);
   const permanent = channel.tier !== null && channel.expiresAt === null;
   const currentRank = tierRank(channel.tier);
   // Default: renew the current badge, or the cheapest badge for a new channel.
@@ -79,6 +89,7 @@ export function ShopView({ channel, balance }: { channel: ShopChannel; balance: 
       return;
     }
     haptic()?.notificationOccurred("success");
+    setLastId(data.subscriptionId ?? null);
     router.refresh();
   }
 
@@ -138,6 +149,37 @@ export function ShopView({ channel, balance }: { channel: ShopChannel; balance: 
             {copied ? "Copied" : "Copy"}
           </button>
         </div>
+      )}
+
+      {lastId && (
+        <p className="success small">
+          Done! Your purchase ID is <strong className="mono">{lastId}</strong>. Keep it if you ever need support.
+        </p>
+      )}
+
+      {subscriptions.length > 0 && (
+        <section className="shop-section">
+          <p className="catalog-label">Your subscriptions</p>
+          <ul className="sub-list">
+            {subscriptions.map((s) => {
+              const active = new Date(s.startsAt).getTime() <= Date.now();
+              return (
+                <li key={s.id} className="sub-row">
+                  <div className="sub-top">
+                    <span className="sub-id mono">{s.id}</span>
+                    <span className={active ? "status-pill tiered mini" : "status-pill verify mini"} style={tierStyle(s.tier)}>
+                      {active ? "Active" : "Queued"}
+                    </span>
+                  </div>
+                  <span className="muted small">
+                    {getTier(s.tier)?.name} · {s.months === 12 ? "1 year" : `${s.months} month${s.months === 1 ? "" : "s"}`} ·{" "}
+                    {fmtDate(s.startsAt)} → {fmtDate(s.expiresAt)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
       {permanent ? (

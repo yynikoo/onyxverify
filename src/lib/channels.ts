@@ -41,6 +41,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   BAD_TIER: "Unknown badge.",
   BAD_AMOUNT: "Invalid amount.",
   USER_NOT_FOUND: "User not found.",
+  SUBSCRIPTION_NOT_FOUND: "No active subscription with this ID (it may have ended).",
 };
 
 /** Turn a "CODE" raised in SQL into a friendly message. */
@@ -177,7 +178,12 @@ export async function getChannelHistory(chatId: number): Promise<ChannelHistoryI
 }
 
 /** Owner buys a badge from their Stars balance. Returns the new balance. */
-export async function buyChannelTier(buyerId: number, chatId: number, tierId: string, months: unknown): Promise<number> {
+export async function buyChannelTier(
+  buyerId: number,
+  chatId: number,
+  tierId: string,
+  months: unknown,
+): Promise<{ balance: number; subscriptionId: string }> {
   if (!isTierId(tierId) || !isPlanMonths(months)) throw new ChannelError(ERROR_MESSAGES.BAD_TIER);
   const { data, error } = await supabaseAdmin().rpc("buy_channel_tier", {
     p_buyer: buyerId,
@@ -187,7 +193,8 @@ export async function buyChannelTier(buyerId: number, chatId: number, tierId: st
     p_price: planPrice(tierId, months), // price always computed on the server
   });
   if (error) throw new ChannelError(friendlyDbError(error.message));
-  return Number(data);
+  const result = data as { balance: number; id: string };
+  return { balance: Number(result.balance), subscriptionId: result.id };
 }
 
 /**
@@ -221,4 +228,63 @@ export async function adminSetChannelTier(chatId: number, tier: TierId | null, a
     p_admin: adminId,
   });
   if (error) throw new ChannelError(friendlyDbError(error.message));
+}
+
+/* ---------- Subscription IDs ---------- */
+
+export interface BadgeSubscription {
+  id: string;
+  chat_id: number;
+  owner_telegram_id: number | null;
+  tier: TierId;
+  months: number;
+  price_stars: number;
+  starts_at: string;
+  expires_at: string;
+  created_at: string;
+}
+
+/** Active (not yet ended) subscription periods for a channel, earliest first. */
+export async function listChannelSubscriptions(chatId: number): Promise<BadgeSubscription[]> {
+  const { data, error } = await supabaseAdmin()
+    .from("badge_subscriptions")
+    .select("*")
+    .eq("chat_id", chatId)
+    .gt("expires_at", new Date().toISOString())
+    .order("starts_at", { ascending: true });
+  if (error) throw new Error("Failed to load subscriptions: " + error.message);
+  return (data as BadgeSubscription[]) ?? [];
+}
+
+export async function listOwnerSubscriptions(ownerId: number): Promise<BadgeSubscription[]> {
+  const { data, error } = await supabaseAdmin()
+    .from("badge_subscriptions")
+    .select("*")
+    .eq("owner_telegram_id", ownerId)
+    .gt("expires_at", new Date().toISOString())
+    .order("starts_at", { ascending: true });
+  if (error) throw new Error("Failed to load subscriptions: " + error.message);
+  return (data as BadgeSubscription[]) ?? [];
+}
+
+export async function getSubscription(id: string): Promise<BadgeSubscription | null> {
+  const clean = id.trim().toUpperCase();
+  const { data, error } = await supabaseAdmin().from("badge_subscriptions").select("*").eq("id", clean).maybeSingle();
+  if (error) throw new Error("Failed to load subscription: " + error.message);
+  return (data as BadgeSubscription | null) ?? null;
+}
+
+export async function adminCancelSubscription(id: string, adminId: number): Promise<void> {
+  const { error } = await supabaseAdmin().rpc("admin_cancel_subscription", {
+    p_id: id.trim().toUpperCase(),
+    p_admin: adminId,
+  });
+  if (error) throw new ChannelError(friendlyDbError(error.message));
+}
+
+/** Ends every bought badge and deletes all subscription IDs. Returns how many channels lost a badge. */
+export async function adminResetSubscriptions(adminId: number): Promise<number> {
+  const { data, error } = await supabaseAdmin().rpc("admin_reset_subscriptions", { p_admin: adminId });
+  if (error) throw new ChannelError(friendlyDbError(error.message));
+  return Number(data ?? 0);
 }

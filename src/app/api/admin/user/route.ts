@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { adjustBalance } from "@/lib/admin";
 import { errorResponse, requireAdmin } from "@/lib/api-auth";
+import { listOwnedChannels, listOwnerSubscriptions } from "@/lib/channels";
+import { publicSubscription } from "@/lib/subscription-view";
 import { getUserByTelegramId, getUserByUsername, type UserRecord } from "@/lib/users";
 
 export const runtime = "nodejs";
@@ -30,7 +32,23 @@ export async function GET(request: NextRequest) {
         { status: 404 },
       );
     }
-    return NextResponse.json({ user: publicUser(user) });
+    // Their channels and active subscription IDs, for the admin panel.
+    const [channels, subscriptions] = await Promise.all([
+      listOwnedChannels(user.telegram_id),
+      listOwnerSubscriptions(user.telegram_id),
+    ]);
+    const titles = new Map(channels.map((c) => [c.chat_id, c.title]));
+    return NextResponse.json({
+      user: publicUser(user),
+      channels: channels.map((c) => ({
+        chatId: c.chat_id,
+        title: c.title,
+        username: c.username,
+        tier: c.tier,
+        expiresAt: c.tier ? c.tier_expires_at : null,
+      })),
+      subscriptions: subscriptions.map((s) => ({ ...publicSubscription(s), channelTitle: titles.get(s.chat_id) ?? null })),
+    });
   } catch (err) {
     return errorResponse(err, 500);
   }

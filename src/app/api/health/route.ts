@@ -76,7 +76,9 @@ async function checkPayments(): Promise<Record<string, unknown>> {
       ? "ok"
       : { error: cleanDbError(starsAdsFn.error?.message ?? "unexpected success") };
   const subsCol = await db.from("tg_channels").select("tier_expires_at, tier_reminded_at").limit(1);
-  result.badgeSubscriptions = subsCol.error ? { error: cleanDbError(subsCol.error.message) } : "ok";
+  const subsTable = await db.from("badge_subscriptions").select("id").limit(1);
+  const subsError = subsCol.error ?? subsTable.error;
+  result.badgeSubscriptions = subsError ? { error: cleanDbError(subsError.message) } : "ok";
   const intentCol = await db.from("telegram_users").select("ads_intent_at").limit(1);
   result.adsChannelIntent = intentCol.error ? { error: cleanDbError(intentCol.error.message) } : "ok";
   const adsTable = await db.from("ad_campaigns").select("id").limit(1);

@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { ensureBotSynced } from "@/bot/ensure";
-import { AdminTab } from "@/components/AdminTab";
+import Link from "next/link";
 import { AdsTab } from "@/components/AdsTab";
 import {
   AD_OWNER_REWARD,
@@ -196,6 +196,28 @@ export default async function HomePage() {
     content: (
       <div className="stack">
         <AccountPanel user={user} botUsername={botUsername} admin={admin} />
+        {admin && (
+          <Link className="admin-entry" href="/admin">
+            <span className="admin-entry-icon" aria-hidden>
+              <svg width="20" height="20" viewBox="0 0 24 24">
+                <path
+                  d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+            <span className="row-text">
+              <strong>Admin panel</strong>
+              <span className="muted small">Users, purchase IDs, badges, subscriptions</span>
+            </span>
+            <span className="chevron" aria-hidden>
+              ›
+            </span>
+          </Link>
+        )}
         <BalanceTab
           balance={balance}
           presets={TOP_UP_PRESETS}
@@ -203,12 +225,6 @@ export default async function HomePage() {
           max={MAX_TOP_UP}
           history={payments.data.map((p) => ({ id: p.id, amount: p.amount, paidAt: p.paid_at }))}
         />
-        {admin && (
-          <>
-            <h2 className="section-title">Admin</h2>
-            <AdminTab />
-          </>
-        )}
       </div>
     ),
   };

@@ -16,9 +16,9 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const balance = await buyChannelTier(auth.user.telegram_id, body.chatId, body.tier, body.months);
+    const { balance, subscriptionId } = await buyChannelTier(auth.user.telegram_id, body.chatId, body.tier, body.months);
     const channel = await getChannelBySlug(String(body.chatId));
-    return NextResponse.json({ ok: true, balance, pageUrl: channel ? channelPageUrl(channel) : null });
+    return NextResponse.json({ ok: true, balance, subscriptionId, pageUrl: channel ? channelPageUrl(channel) : null });
   } catch (err) {
     if (err instanceof ChannelError) return errorResponse(err, 400);
     console.error("[channels] purchase failed", err);
