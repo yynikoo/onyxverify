@@ -474,6 +474,147 @@ body {
   white-space: nowrap;
 }
 
+/* ---------- Shop button in the channel list ---------- */
+
+.catalog-head.static {
+  cursor: default;
+}
+
+.status-pill.mini {
+  padding: 1px 7px;
+  font-size: 10.5px;
+}
+
+.ending {
+  color: var(--warn);
+}
+
+.shop-button {
+  flex-shrink: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 0.15s;
+}
+
+.shop-button:active {
+  transform: scale(0.94);
+}
+
+/* ---------- Shop page ---------- */
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  width: fit-content;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.shop-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.shop-head h1 {
+  margin: 0;
+}
+
+.shop-avatar {
+  width: 58px;
+  height: 58px;
+  font-size: 22px;
+}
+
+.shop-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.shop-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.plan-list {
+  display: grid;
+  gap: 8px;
+}
+
+.plan {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.plan.selected {
+  border-color: var(--tier);
+  box-shadow: 0 0 0 1px var(--tier);
+}
+
+.plan-radio {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--muted);
+  display: grid;
+  place-items: center;
+}
+
+.plan.selected .plan-radio {
+  border-color: var(--tier);
+}
+
+.plan.selected .plan-radio::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tier);
+}
+
+.plan-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.plan-save {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: var(--ok);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.plan-total {
+  flex-shrink: 0;
+  font-weight: 800;
+}
+
 /* ---------- Intro ---------- */
 
 .intro {

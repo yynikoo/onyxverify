@@ -2,7 +2,7 @@ import { Api } from "grammy";
 import type { Chat, User } from "grammy/types";
 import { env } from "./env";
 import { supabaseAdmin } from "./supabase-admin";
-import { getTier, isTierId, type TierId } from "./tiers";
+import { isPlanMonths, isTierId, planPrice, type TierId } from "./tiers";
 import { upsertTelegramUser } from "./users";
 
 export interface OwnedChannel {
@@ -13,6 +13,8 @@ export interface OwnedChannel {
   bot_status: string | null;
   tier: TierId | null;
   tier_updated_at: string | null;
+  /** When the badge subscription ends; null = permanent (admin-given) or no badge. */
+  tier_expires_at: string | null;
   created_at: string;
   ads_enabled: boolean;
   can_post: boolean;
@@ -22,7 +24,9 @@ export interface ChannelHistoryItem {
   id: number;
   tier: TierId | null;
   price_stars: number;
-  source: "purchase" | "admin_grant" | "admin_revoke";
+  source: "purchase" | "admin_grant" | "admin_revoke" | "expired";
+  months: number | null;
+  expires_at: string | null;
   created_at: string;
 }
 
@@ -31,7 +35,8 @@ export class ChannelError extends Error {}
 const ERROR_MESSAGES: Record<string, string> = {
   CHANNEL_NOT_FOUND: "Channel not found. Add the bot to the channel first.",
   NOT_OWNER: "Only the channel's owner can buy a badge for it.",
-  NOT_AN_UPGRADE: "This channel already has this badge or a higher one.",
+  NOT_AN_UPGRADE: "This channel has a higher badge right now. Pick the same badge to renew it, or a higher one.",
+  PERMANENT_BADGE: "This channel has a permanent badge from OnyxVerify, so there's nothing to buy.",
   INSUFFICIENT_BALANCE: "Not enough Stars. Top up your balance first.",
   BAD_TIER: "Unknown badge.",
   BAD_AMOUNT: "Invalid amount.",
@@ -110,7 +115,34 @@ export async function registerChannel(
   return data as OwnedChannel;
 }
 
+export interface ExpiredBadge {
+  expired_chat_id: number;
+  expired_owner_id: number | null;
+  expired_title: string;
+  expired_tier: TierId;
+}
+
+/**
+ * Remove badges whose subscription ended (logged in the history). Called before reading channels
+ * so the site is right even between the daily reminder runs. Returns what just expired.
+ */
+export async function expireBadges(): Promise<ExpiredBadge[]> {
+  const { data, error } = await supabaseAdmin().rpc("expire_channel_tiers");
+  if (error) {
+    console.error("[channels] expire failed", error.message);
+    return [];
+  }
+  const expired = (data as ExpiredBadge[]) ?? [];
+  // Tell the owners (whichever request noticed the expiry first). Lazy import avoids a cycle.
+  if (expired.length > 0) {
+    const { notifyExpired } = await import("./subscriptions");
+    await notifyExpired(expired).catch((err) => console.error("[channels] expiry notice failed", err));
+  }
+  return expired;
+}
+
 export async function listOwnedChannels(ownerId: number): Promise<OwnedChannel[]> {
+  await expireBadges();
   const { data, error } = await supabaseAdmin()
     .from("tg_channels")
     .select("*")
@@ -123,6 +155,7 @@ export async function listOwnedChannels(ownerId: number): Promise<OwnedChannel[]
 
 /** Look up by username (case-insensitive, optional @) or numeric chat id. */
 export async function getChannelBySlug(slug: string): Promise<OwnedChannel | null> {
+  await expireBadges();
   const clean = decodeURIComponent(slug).trim();
   const query = supabaseAdmin().from("tg_channels").select("*");
   const { data, error } = /^-?\d+$/.test(clean)
@@ -135,7 +168,7 @@ export async function getChannelBySlug(slug: string): Promise<OwnedChannel | nul
 export async function getChannelHistory(chatId: number): Promise<ChannelHistoryItem[]> {
   const { data, error } = await supabaseAdmin()
     .from("channel_purchases")
-    .select("id, tier, price_stars, source, created_at")
+    .select("id, tier, price_stars, source, months, expires_at, created_at")
     .eq("chat_id", chatId)
     .order("created_at", { ascending: false })
     .limit(50);
@@ -144,14 +177,14 @@ export async function getChannelHistory(chatId: number): Promise<ChannelHistoryI
 }
 
 /** Owner buys a badge from their Stars balance. Returns the new balance. */
-export async function buyChannelTier(buyerId: number, chatId: number, tierId: string): Promise<number> {
-  if (!isTierId(tierId)) throw new ChannelError(ERROR_MESSAGES.BAD_TIER);
-  const tier = getTier(tierId)!;
+export async function buyChannelTier(buyerId: number, chatId: number, tierId: string, months: unknown): Promise<number> {
+  if (!isTierId(tierId) || !isPlanMonths(months)) throw new ChannelError(ERROR_MESSAGES.BAD_TIER);
   const { data, error } = await supabaseAdmin().rpc("buy_channel_tier", {
     p_buyer: buyerId,
     p_chat_id: chatId,
-    p_tier: tier.id,
-    p_price: tier.price,
+    p_tier: tierId,
+    p_months: months,
+    p_price: planPrice(tierId, months), // price always computed on the server
   });
   if (error) throw new ChannelError(friendlyDbError(error.message));
   return Number(data);

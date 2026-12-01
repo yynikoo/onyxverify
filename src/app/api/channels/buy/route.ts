@@ -5,18 +5,18 @@ import { buyChannelTier, ChannelError, channelPageUrl, getChannelBySlug } from "
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** POST /api/channels/buy  { chatId: number, tier: string }: buy a badge with the Stars balance. */
+/** POST /api/channels/buy  { chatId, tier, months }: buy (renew/upgrade) a badge subscription with the balance. */
 export async function POST(request: NextRequest) {
   const auth = await requireUser();
   if (auth.response) return auth.response;
 
-  const body = (await request.json().catch(() => ({}))) as { chatId?: unknown; tier?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { chatId?: unknown; tier?: unknown; months?: unknown };
   if (typeof body.chatId !== "number" || typeof body.tier !== "string") {
     return NextResponse.json({ error: "chatId and tier are required" }, { status: 400 });
   }
 
   try {
-    const balance = await buyChannelTier(auth.user.telegram_id, body.chatId, body.tier);
+    const balance = await buyChannelTier(auth.user.telegram_id, body.chatId, body.tier, body.months);
     const channel = await getChannelBySlug(String(body.chatId));
     return NextResponse.json({ ok: true, balance, pageUrl: channel ? channelPageUrl(channel) : null });
   } catch (err) {

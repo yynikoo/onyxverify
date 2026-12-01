@@ -23,6 +23,30 @@ export function isTierId(id: unknown): id is TierId {
   return typeof id === "string" && TIERS.some((t) => t.id === id);
 }
 
+/**
+ * Subscription plans. 1 month costs the badge's price; longer plans get a discount.
+ * The server always recomputes the price from here.
+ */
+export const PLANS = [
+  { months: 1, label: "1 month", discount: 0 },
+  { months: 3, label: "3 months", discount: 0.1 },
+  { months: 6, label: "6 months", discount: 0.15 },
+  { months: 12, label: "1 year", discount: 0.25 },
+] as const;
+
+export type PlanMonths = (typeof PLANS)[number]["months"];
+
+export function isPlanMonths(m: unknown): m is PlanMonths {
+  return typeof m === "number" && PLANS.some((p) => p.months === m);
+}
+
+/** Total Stars for a badge on a plan, e.g. Gold for 3 months. */
+export function planPrice(tierId: TierId, months: PlanMonths): number {
+  const tier = getTier(tierId)!;
+  const plan = PLANS.find((p) => p.months === months)!;
+  return Math.max(1, Math.round(tier.price * months * (1 - plan.discount)));
+}
+
 export function badgeSrc(id: TierId): string {
   return `/badges/${id}.png`;
 }

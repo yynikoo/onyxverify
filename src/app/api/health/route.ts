@@ -75,6 +75,8 @@ async function checkPayments(): Promise<Record<string, unknown>> {
     : starsAdsFn.error?.message.includes("Unknown invoice payload")
       ? "ok"
       : { error: cleanDbError(starsAdsFn.error?.message ?? "unexpected success") };
+  const subsCol = await db.from("tg_channels").select("tier_expires_at, tier_reminded_at").limit(1);
+  result.badgeSubscriptions = subsCol.error ? { error: cleanDbError(subsCol.error.message) } : "ok";
   const intentCol = await db.from("telegram_users").select("ads_intent_at").limit(1);
   result.adsChannelIntent = intentCol.error ? { error: cleanDbError(intentCol.error.message) } : "ok";
   const adsTable = await db.from("ad_campaigns").select("id").limit(1);

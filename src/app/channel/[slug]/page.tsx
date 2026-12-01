@@ -28,8 +28,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 function historyLabel(item: ChannelHistoryItem): string {
   const tier = getTier(item.tier)?.name;
-  if (item.source === "purchase") return `Bought ${tier}`;
+  if (item.source === "purchase") {
+    const plan = !item.months ? "" : item.months === 12 ? " · 1 year" : ` · ${item.months} month${item.months === 1 ? "" : "s"}`;
+    return `${tier}${plan}`;
+  }
   if (item.source === "admin_grant") return `${tier} given by OnyxVerify`;
+  if (item.source === "expired") return `${tier} ended`;
   return "Badge removed by OnyxVerify";
 }
 
@@ -59,7 +63,11 @@ export default async function ChannelPage({ params }: Params) {
           {tier ? `${tier.name} verified` : "Not verified"}
         </p>
         {tier && channel.tier_updated_at && (
-          <p className="muted small">Since {formatDate(channel.tier_updated_at)}</p>
+          <p className="muted small">
+            {channel.tier_expires_at
+              ? `Active until ${formatDate(channel.tier_expires_at)}`
+              : `Since ${formatDate(channel.tier_updated_at)}`}
+          </p>
         )}
         {channel.username && (
           <a className="button" href={`https://t.me/${channel.username}`} target="_blank" rel="noreferrer">

@@ -50,6 +50,7 @@ function toView(channel: OwnedChannel): ChannelView {
     title: channel.title,
     username: channel.username,
     tier: channel.tier,
+    expiresAt: channel.tier ? channel.tier_expires_at : null,
     pageUrl: channelPageUrl(channel),
     botActive: channel.bot_status === "administrator",
   };
@@ -147,7 +148,7 @@ export default async function HomePage() {
       ) : (
         <div className="stack">
           <PromoBanner />
-          <ChannelsTab channels={channels.data.map(toView)} balance={balance} botUsername={botUsername} />
+          <ChannelsTab channels={channels.data.map(toView)} botUsername={botUsername} />
         </div>
       ),
     },
