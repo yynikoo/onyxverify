@@ -21,12 +21,15 @@ export function CartIcon() {
   );
 }
 
+/** Cinema clapperboard. */
 export function AdIcon() {
   return (
     <svg {...common}>
-      <path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1z" />
-      <path d="M16 9.2a4 4 0 0 1 0 5.6" />
-      <path d="M18.7 6.5a8 8 0 0 1 0 11" />
+      <rect x="3" y="10" width="18" height="10.5" rx="2" />
+      <g transform="rotate(-14 3.5 10)">
+        <rect x="3" y="5.6" width="18" height="4.4" rx="1.2" />
+        <path d="M8.4 5.6 6.4 10M13.6 5.6 11.6 10M18.8 5.6 16.8 10" />
+      </g>
     </svg>
   );
 }
