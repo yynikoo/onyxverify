@@ -719,6 +719,120 @@ body {
   width: 100%;
 }
 
+/* ---------- Recent purchases (profile) ---------- */
+
+.purchase-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.purchase {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  min-width: 0;
+}
+
+.purchase + .purchase {
+  border-top: 1px solid var(--border);
+}
+
+.purchase-icon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.purchase-icon.ad {
+  color: var(--accent);
+}
+
+.purchase-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.purchase-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.purchase-top strong {
+  min-width: 0;
+}
+
+.purchase-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.purchase-code {
+  padding: 2px 7px;
+  font-size: 11.5px;
+}
+
+.purchase-status {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.purchase-status.active {
+  color: var(--tier, var(--ok));
+  border-color: color-mix(in srgb, var(--tier, var(--ok)) 40%, transparent);
+  background: color-mix(in srgb, var(--tier, var(--ok)) 12%, transparent);
+}
+
+.purchase-status.queued,
+.purchase-status.posting {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.purchase-status.posted,
+.purchase-status.added {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+}
+
+.purchase-amount {
+  flex-shrink: 0;
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-weight: 700;
+}
+
+.purchase-amount .plus {
+  color: var(--ok);
+  display: inline-flex;
+  align-items: center;
+}
+
+.purchase-amount .minus {
+  display: inline-flex;
+  align-items: center;
+}
+
 /* ---------- Intro ---------- */
 
 .intro {

@@ -24,7 +24,9 @@ import { isAdmin } from "@/lib/admin";
 import { channelPageUrl, listOwnedChannels, type OwnedChannel } from "@/lib/channels";
 import { getCurrentUser } from "@/lib/current-user";
 import { env } from "@/lib/env";
-import { listRecentPayments, tryReconcile, MAX_TOP_UP, MIN_TOP_UP, TOP_UP_PRESETS, type StarPayment } from "@/lib/payments";
+import { tryReconcile, MAX_TOP_UP, MIN_TOP_UP, TOP_UP_PRESETS } from "@/lib/payments";
+import { listRecentPurchases, type PurchaseItem } from "@/lib/purchases";
+import { RecentPurchases } from "@/components/RecentPurchases";
 import type { UserRecord } from "@/lib/users";
 
 export const dynamic = "force-dynamic";
@@ -130,9 +132,9 @@ export default async function HomePage() {
 
   const admin = isAdmin(user);
   const balance = user.balance_stars ?? 0;
-  const [channels, payments, adsAvailable, adEarnings, campaigns] = await Promise.all([
+  const [channels, purchases, adsAvailable, adEarnings, campaigns] = await Promise.all([
     safe(() => listOwnedChannels(user.telegram_id), [] as OwnedChannel[]),
-    safe(() => listRecentPayments(user.telegram_id), [] as StarPayment[]),
+    safe(() => listRecentPurchases(user.telegram_id), [] as PurchaseItem[]),
     safe(() => countAvailableAdChannels(user.telegram_id), 0),
     safe(() => getAdEarnings(user.telegram_id), { total: 0, perChannel: {} as Record<number, number> }),
     safe(() => listCampaigns(user.telegram_id), [] as AdCampaign[]),
@@ -223,8 +225,13 @@ export default async function HomePage() {
           presets={TOP_UP_PRESETS}
           min={MIN_TOP_UP}
           max={MAX_TOP_UP}
-          history={payments.data.map((p) => ({ id: p.id, amount: p.amount, paidAt: p.paid_at }))}
+          history={[]}
         />
+        {purchases.error ? (
+          <p className="error small">Purchases are unavailable: {purchases.error}</p>
+        ) : (
+          <RecentPurchases items={purchases.data} />
+        )}
       </div>
     ),
   };
