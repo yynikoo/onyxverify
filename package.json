@@ -10,7 +10,8 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "bot:polling": "tsx scripts/bot-polling.ts",
     "bot:setup": "tsx scripts/setup-bot.ts",
-    "test": "tsx --test src/**/*.test.ts"
+    "test": "tsx --test src/**/*.test.ts",
+    "db:bundle": "node scripts/bundle-migrations.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

@@ -20,6 +20,8 @@ alter table public.channel_purchases
 --   lower badge while active  -> refused
 -- Returns the buyer's new balance.
 drop function if exists public.buy_channel_tier(bigint, bigint, text, integer);
+-- Also drop the newer 5-argument version (0008 returns jsonb) so this file can be re-run safely.
+drop function if exists public.buy_channel_tier(bigint, bigint, text, integer, integer);
 create or replace function public.buy_channel_tier(
   p_buyer bigint, p_chat_id bigint, p_tier text, p_months integer, p_price integer
 ) returns bigint
