@@ -57,6 +57,32 @@ body {
   padding: calc(var(--safe-top) + 12px) 16px calc(var(--safe-bottom) + 110px);
 }
 
+/* ---------- Buy tab banner ---------- */
+
+.promo {
+  margin: 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  /* Top corners clearly rounded, bottom corners only a little. */
+  border-radius: 18px 18px 8px 8px;
+  overflow: hidden;
+}
+
+.promo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 900 / 599;
+  object-fit: cover;
+  border-radius: 18px 18px 6px 6px;
+}
+
+.promo figcaption {
+  padding: 12px 16px 14px;
+  font-weight: 700;
+  font-size: 17px;
+}
+
 /* ---------- Intro ---------- */
 
 .intro {

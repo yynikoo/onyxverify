@@ -16,6 +16,7 @@ import { AdIcon, CartIcon, InfoIcon } from "@/components/NavIcons";
 import { BalanceTab } from "@/components/BalanceTab";
 import { ChannelsTab, type ChannelView } from "@/components/ChannelsTab";
 import { LogoutButton } from "@/components/LogoutButton";
+import { PromoBanner } from "@/components/PromoBanner";
 import { SessionSync } from "@/components/SessionSync";
 import { StarAmount } from "@/components/StarIcon";
 import { TelegramLogin } from "@/components/TelegramLogin";
@@ -144,7 +145,10 @@ export default async function HomePage() {
       content: channels.error ? (
         <p className="error small">Channels are unavailable: {channels.error}</p>
       ) : (
-        <ChannelsTab channels={channels.data.map(toView)} balance={balance} botUsername={botUsername} />
+        <div className="stack">
+          <PromoBanner />
+          <ChannelsTab channels={channels.data.map(toView)} balance={balance} botUsername={botUsername} />
+        </div>
       ),
     },
     {
