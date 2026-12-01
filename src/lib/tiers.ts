@@ -1,11 +1,11 @@
 /** Verification badges for channels, lowest to highest. Safe to import on client and server. */
 export const TIERS = [
-  { id: "bronze", name: "Bronze", price: 10 },
-  { id: "silver", name: "Silver", price: 50 },
-  { id: "gold", name: "Gold", price: 123 },
-  { id: "ruby", name: "Ruby", price: 234 },
-  { id: "diamond", name: "Diamond", price: 400 },
-  { id: "official", name: "Official", price: 2000 },
+  { id: "bronze", name: "Bronze", price: 10, color: "#c0814f" },
+  { id: "silver", name: "Silver", price: 50, color: "#b9bdc4" },
+  { id: "gold", name: "Gold", price: 123, color: "#ffc21a" },
+  { id: "ruby", name: "Ruby", price: 234, color: "#ff3b2f" },
+  { id: "diamond", name: "Diamond", price: 400, color: "#20d8ff" },
+  { id: "official", name: "Official", price: 2000, color: "#ffffff" },
 ] as const;
 
 export type TierId = (typeof TIERS)[number]["id"];

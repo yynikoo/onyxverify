@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Badge } from "./Badge";
 import { StarAmount } from "./StarIcon";
 import { addBotToChannelUrl } from "@/lib/telegram-links";
@@ -22,6 +22,8 @@ interface Props {
   botUsername: string;
 }
 
+const haptic = () => window.Telegram?.WebApp?.HapticFeedback;
+
 function openLink(url: string) {
   const webApp = window.Telegram?.WebApp;
   if (url.startsWith("https://t.me/") && webApp?.initData && webApp.openTelegramLink) webApp.openTelegramLink(url);
@@ -37,35 +39,47 @@ function confirmAsync(message: string): Promise<boolean> {
   return Promise.resolve(window.confirm(message));
 }
 
-function ChannelCard({ channel, balance }: { channel: ChannelView; balance: number }) {
-  const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState<TierId | null>(null);
+const tierStyle = (id: TierId): CSSProperties => ({ "--tier": getTier(id)!.color }) as CSSProperties;
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg className={open ? "chevron-icon open" : "chevron-icon"} width="18" height="18" viewBox="0 0 24 24" aria-hidden>
+      <path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** The verification catalog for one channel: pick a badge, then buy it. */
+function BadgeCatalog({ channel, balance, onBought }: { channel: ChannelView; balance: number; onBought: () => void }) {
+  const currentRank = tierRank(channel.tier);
+  const firstUpgrade = TIERS.find((t) => tierRank(t.id) > currentRank && balance >= t.price);
+  const [selected, setSelected] = useState<TierId | null>(firstUpgrade?.id ?? null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const current = getTier(channel.tier);
+  const chosen = getTier(selected);
+  const shortfall = chosen ? chosen.price - balance : 0;
 
-  async function buy(tier: TierId) {
-    const price = getTier(tier)!.price;
-    if (!(await confirmAsync(`Buy ${getTier(tier)!.name} verification for ${price} Stars?`))) return;
-    setBusy(tier);
+  async function buy() {
+    if (!chosen) return;
+    if (!(await confirmAsync(`Buy ${chosen.name} verification for ${chosen.price} Stars?`))) return;
+    setBusy(true);
     setError(null);
     const res = await fetch("/api/channels/buy", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ chatId: channel.chatId, tier }),
+      body: JSON.stringify({ chatId: channel.chatId, tier: chosen.id }),
     });
     const data = await res.json().catch(() => ({}));
-    setBusy(null);
+    setBusy(false);
     if (!res.ok) {
-      window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred("error");
+      haptic()?.notificationOccurred("error");
       setError(data.error ?? "Purchase failed");
       return;
     }
-    window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred("success");
-    setOpen(false);
-    router.refresh();
+    haptic()?.notificationOccurred("success");
+    onBought();
   }
 
   async function copy() {
@@ -75,72 +89,158 @@ function ChannelCard({ channel, balance }: { channel: ChannelView; balance: numb
   }
 
   return (
-    <li className="card channel-card">
-      <div className="channel">
-        <div className="channel-avatar" aria-hidden>
-          {channel.title.charAt(0).toUpperCase()}
-        </div>
-        <div className="channel-text">
-          <strong className="title-row">
-            <span className="truncate">{channel.title}</span>
-            {channel.tier && <Badge tier={channel.tier} size={20} />}
-          </strong>
-          <span className="muted small">
-            {channel.username ? `@${channel.username}` : "Private channel"}
-            {current ? ` · ${current.name}` : " · Not verified"}
-          </span>
-        </div>
-      </div>
-
-      {!channel.botActive && (
-        <p className="muted small">The bot is no longer an admin here. Add it again to keep the channel updated.</p>
-      )}
-
+    <div className="catalog-panel">
       {channel.tier && (
-        <div className="link-row">
-          <a className="truncate small" href={channel.pageUrl} target="_blank" rel="noreferrer">
+        <div className="page-link">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+            <path
+              d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+          <a className="truncate" href={channel.pageUrl} target="_blank" rel="noreferrer">
             {channel.pageUrl.replace(/^https:\/\//, "")}
           </a>
-          <button className="chip" onClick={copy}>
+          <button className="chip small-chip" onClick={copy}>
             {copied ? "Copied" : "Copy"}
           </button>
         </div>
       )}
 
-      {channel.tier !== "official" && (
-        <button className="button block secondary" onClick={() => setOpen((o) => !o)}>
-          {open ? "Close" : channel.tier ? "Upgrade badge" : "Get verified"}
-        </button>
+      {channel.tier === "official" ? (
+        <p className="muted small">This channel has the highest badge.</p>
+      ) : (
+        <>
+          <p className="catalog-label">{channel.tier ? "Upgrade badge" : "Choose a badge"}</p>
+          <div className="badge-grid" role="radiogroup" aria-label="Verification badges">
+            {TIERS.map((tier) => {
+              const rank = tierRank(tier.id);
+              const owned = rank <= currentRank;
+              const isCurrent = tier.id === channel.tier;
+              const needed = tier.price - balance;
+              const classes = [
+                "badge-tile",
+                owned && "owned",
+                isCurrent && "current",
+                selected === tier.id && "selected",
+                !owned && needed > 0 && "locked",
+              ]
+                .filter(Boolean)
+                .join(" ");
+              return (
+                <button
+                  key={tier.id}
+                  role="radio"
+                  aria-checked={selected === tier.id}
+                  className={classes}
+                  style={tierStyle(tier.id)}
+                  disabled={owned || busy}
+                  onClick={() => {
+                    haptic()?.selectionChanged();
+                    setSelected(tier.id);
+                    setError(null);
+                  }}
+                >
+                  <span className="badge-glow" aria-hidden />
+                  <Badge tier={tier.id} size={46} />
+                  <span className="badge-name">{tier.name}</span>
+                  <span className="badge-price">
+                    {isCurrent ? "Current" : owned ? "Owned" : <StarAmount value={tier.price} />}
+                  </span>
+                  {!owned && needed > 0 && (
+                    <span className="badge-need">
+                      need <StarAmount value={needed} />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="buy-bar">
+            <div className="buy-summary">
+              <span className="muted small">Balance</span>
+              <StarAmount value={balance} />
+            </div>
+            {chosen && shortfall > 0 ? (
+              <a className="button buy-button" href="#account">
+                Top up <StarAmount value={shortfall} />
+              </a>
+            ) : (
+              <button className="button buy-button" disabled={!chosen || busy} onClick={buy}>
+                {busy ? (
+                  "Buying…"
+                ) : chosen ? (
+                  <>
+                    Buy {chosen.name} · <StarAmount value={chosen.price} />
+                  </>
+                ) : (
+                  "Pick a badge"
+                )}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      {error && <p className="error small">{error}</p>}
+    </div>
+  );
+}
+
+function ChannelRow({ channel, balance }: { channel: ChannelView; balance: number }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const tier = getTier(channel.tier);
+
+  return (
+    <li className={open ? "catalog-row open" : "catalog-row"}>
+      <button
+        className="catalog-head"
+        aria-expanded={open}
+        onClick={() => {
+          haptic()?.impactOccurred("light");
+          setOpen((o) => !o);
+        }}
+      >
+        <span className="row-avatar" aria-hidden>
+          {channel.title.charAt(0).toUpperCase()}
+          {channel.tier && (
+            <span className="row-avatar-badge">
+              <Badge tier={channel.tier} size={18} />
+            </span>
+          )}
+        </span>
+        <span className="row-text">
+          <strong className="truncate">{channel.title}</strong>
+          <span className="muted small truncate">{channel.username ? `@${channel.username}` : "Private channel"}</span>
+        </span>
+        {tier ? (
+          <span className="status-pill tiered" style={tierStyle(tier.id)}>
+            {tier.name}
+          </span>
+        ) : (
+          <span className="status-pill verify">Verify</span>
+        )}
+        <Chevron open={open} />
+      </button>
+
+      {!channel.botActive && (
+        <p className="muted small row-note">The bot is no longer an admin here. Add it again to keep it updated.</p>
       )}
 
       {open && (
-        <div className="tier-grid">
-          {TIERS.map((tier) => {
-            const owned = tierRank(tier.id) <= tierRank(channel.tier);
-            const affordable = balance >= tier.price;
-            return (
-              <button
-                key={tier.id}
-                className={owned ? "tier owned" : "tier"}
-                disabled={owned || !affordable || busy !== null}
-                onClick={() => buy(tier.id)}
-              >
-                <Badge tier={tier.id} size={44} />
-                <span className="tier-name">{tier.name}</span>
-                <span className="small">
-                  {owned ? "Included" : busy === tier.id ? "Buying…" : <StarAmount value={tier.price} />}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <BadgeCatalog
+          channel={channel}
+          balance={balance}
+          onBought={() => {
+            setOpen(false);
+            router.refresh();
+          }}
+        />
       )}
-      {open && (
-        <p className="muted small">
-          Your balance: <StarAmount value={balance} />. Buying replaces the badge with a higher one.
-        </p>
-      )}
-      {error && <p className="error small">{error}</p>}
     </li>
   );
 }
@@ -152,31 +252,44 @@ export function ChannelsTab({ channels, balance, botUsername }: Props) {
 
   return (
     <div className="stack">
-      <div className="row-between">
-        <h2 className="no-margin">Buy verification</h2>
-        <button className="chip" onClick={() => router.refresh()}>
-          Refresh
+      <div className="section-head">
+        <h2 className="no-margin">
+          Your channels <span className="count">{channels.length}</span>
+        </h2>
+        <button className="icon-button" aria-label="Refresh" title="Refresh" onClick={() => router.refresh()}>
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
+            <path
+              d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </button>
       </div>
 
-      {channels.length === 0 ? (
-        <div className="card empty">
-          <p className="muted">No channels yet.</p>
-          <p className="muted small">
-            Add @{botUsername} to a channel you own as an admin. It will show up here.
-          </p>
-        </div>
-      ) : (
-        <ul className="stack">
-          {channels.map((c) => (
-            <ChannelCard key={c.chatId} channel={c} balance={balance} />
-          ))}
-        </ul>
-      )}
-
-      <button className="button block" onClick={() => openLink(addUrl)}>
-        + Add a channel
-      </button>
+      <ul className="catalog">
+        {channels.length === 0 && (
+          <li className="catalog-empty">
+            <p className="muted small">
+              No channels yet. Add @{botUsername} to a channel you own as an admin and it shows up here.
+            </p>
+          </li>
+        )}
+        {channels.map((c) => (
+          <ChannelRow key={c.chatId} channel={c} balance={balance} />
+        ))}
+        <li>
+          <button className="catalog-add" onClick={() => openLink(addUrl)}>
+            <span className="add-plus" aria-hidden>
+              +
+            </span>
+            Add a channel
+          </button>
+        </li>
+      </ul>
     </div>
   );
 }

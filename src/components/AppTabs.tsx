@@ -33,10 +33,21 @@ export function AppTabs({ tabs, profile }: { tabs: TabDef[]; profile: ProfileTab
   const activeIndex = tabs.findIndex((t) => t.id === active);
 
   useEffect(() => {
-    const raw = window.location.hash.replace("#", "");
-    const hash = HASH_ALIASES[raw] ?? raw;
-    if (all.includes(hash)) setActive(hash);
-    // Only on first load.
+    const fromHash = (animate: boolean) => {
+      const raw = window.location.hash.replace("#", "");
+      const hash = HASH_ALIASES[raw] ?? raw;
+      if (!all.includes(hash)) return;
+      setActive(hash);
+      if (animate) {
+        setMoves((m) => m + 1);
+        window.scrollTo({ top: 0 });
+      }
+    };
+    fromHash(false);
+    // In-page links like <a href="#account"> switch pages too.
+    const onHash = () => fromHash(true);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

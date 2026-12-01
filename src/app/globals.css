@@ -145,6 +145,335 @@ body {
   line-height: 1.5;
 }
 
+/* ---------- Channel catalog (Buy tab) ---------- */
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  margin-left: 4px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  vertical-align: 2px;
+}
+
+.icon-button {
+  appearance: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.4s ease;
+}
+
+.icon-button:active {
+  transform: rotate(-180deg);
+}
+
+.catalog {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.catalog > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.catalog-head {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.catalog-row.open .catalog-head {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.row-avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #000));
+}
+
+.row-avatar-badge {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.row-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.status-pill {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.status-pill.tiered {
+  color: var(--tier);
+  background: color-mix(in srgb, var(--tier) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tier) 35%, transparent);
+}
+
+.status-pill.verify {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.chevron-icon {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 0.25s ease;
+}
+
+.chevron-icon.open {
+  transform: rotate(90deg);
+}
+
+.row-note {
+  padding: 0 14px 10px;
+}
+
+.catalog-empty {
+  padding: 14px;
+}
+
+.catalog-add {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.add-plus {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+  font-size: 22px;
+  font-weight: 400;
+}
+
+/* ---------- Verification catalog (inside a channel row) ---------- */
+
+.catalog-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* never wider than the row */
+  gap: 12px;
+  padding: 4px 14px 14px;
+  animation: panel-in 0.25s ease-out;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.page-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.page-link a {
+  flex: 1;
+  min-width: 0;
+  color: var(--link);
+  font-size: 13px;
+}
+
+.small-chip {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  font-size: 12px;
+}
+
+.catalog-label {
+  margin: 2px 0 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.badge-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.badge-tile {
+  appearance: none;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 14px 4px 10px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s, box-shadow 0.2s, opacity 0.2s;
+}
+
+.badge-tile > :not(.badge-glow) {
+  position: relative;
+}
+
+.badge-glow {
+  position: absolute;
+  top: -28px;
+  left: 50%;
+  width: 96px;
+  height: 96px;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, var(--tier) 0%, transparent 68%);
+  opacity: 0.2;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.badge-tile .badge-img {
+  margin-bottom: 4px;
+}
+
+.badge-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.badge-price {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.badge-need {
+  font-size: 10.5px;
+  color: var(--warn);
+}
+
+.badge-tile.selected {
+  border-color: var(--tier);
+  box-shadow: 0 0 0 1px var(--tier), 0 8px 20px color-mix(in srgb, var(--tier) 22%, transparent);
+  transform: translateY(-2px);
+}
+
+.badge-tile.selected .badge-glow {
+  opacity: 0.42;
+}
+
+.badge-tile.owned {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.badge-tile.current {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--tier) 60%, transparent);
+}
+
+.badge-tile.current .badge-price {
+  color: var(--tier);
+  font-weight: 700;
+}
+
+.badge-tile.locked:not(.selected) {
+  opacity: 0.62;
+}
+
+.buy-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.buy-summary {
+  display: grid;
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+.buy-button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 14px;
+  white-space: nowrap;
+}
+
 /* ---------- Intro ---------- */
 
 .intro {
