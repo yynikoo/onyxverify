@@ -59,32 +59,90 @@ body {
 
 /* ---------- Buy tab banner ---------- */
 
-/* No card: just the image, a title and a short text. */
+/* No card: swipeable images, a title and a short text. */
 .promo {
   display: grid;
   gap: 6px;
 }
 
-.promo img {
-  display: block;
+.carousel {
+  position: relative;
+  /* Top corners clearly rounded, bottom corners only a little. */
+  border-radius: 18px 18px 6px 6px;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.carousel-track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.carousel-track::-webkit-scrollbar {
+  display: none;
+}
+
+.carousel-track img {
+  flex: 0 0 100%;
   width: 100%;
   height: auto;
   aspect-ratio: 900 / 599;
   object-fit: cover;
-  /* Top corners clearly rounded, bottom corners only a little. */
-  border-radius: 18px 18px 6px 6px;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  user-select: none;
+}
+
+/* Dots on top of the image. */
+.carousel-dots {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.28);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.dot {
+  appearance: none;
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  opacity: 0.45;
+  cursor: pointer;
+  transition: width 0.3s cubic-bezier(0.34, 1.4, 0.5, 1), opacity 0.3s;
+}
+
+/* Selected: more visible and wider. */
+.dot.active {
+  width: 22px;
+  opacity: 1;
 }
 
 .promo-title {
   margin: 10px 2px 0;
-  font-size: 20px;
+  font-size: 19px;
 }
 
 .promo-text {
   margin: 0 2px 4px;
   color: var(--muted);
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
 /* ---------- Intro ---------- */
