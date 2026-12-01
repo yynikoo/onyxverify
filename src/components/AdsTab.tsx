@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AdIcon } from "./NavIcons";
 import { StarAmount } from "./StarIcon";
 import { addBotToChannelUrl } from "@/lib/telegram-links";
 
@@ -35,7 +36,13 @@ interface Props {
   botUsername: string;
 }
 
-function ChannelToggle({ channel }: { channel: AdChannelView }) {
+function openTelegram(url: string) {
+  const webApp = window.Telegram?.WebApp;
+  if (webApp?.initData && webApp.openTelegramLink) webApp.openTelegramLink(url); // inside Telegram only
+  else window.open(url, "_blank");
+}
+
+function EarnRow({ channel, ownerReward }: { channel: AdChannelView; ownerReward: number }) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(channel.adsEnabled);
   const [busy, setBusy] = useState(false);
@@ -62,16 +69,25 @@ function ChannelToggle({ channel }: { channel: AdChannelView }) {
     router.refresh();
   }
 
+  const earned = channel.adsPosted * ownerReward;
   return (
-    <li className="ad-channel">
-      <div className="ad-channel-row">
-        <div className="channel-text">
+    <li className="catalog-row">
+      <div className="catalog-head static">
+        <span className="row-avatar" aria-hidden>
+          {channel.title.charAt(0).toUpperCase()}
+        </span>
+        <span className="row-text">
           <strong className="truncate">{channel.title}</strong>
-          <span className="muted small">
-            {channel.username ? `@${channel.username} · ` : ""}
-            {channel.adsPosted} ad{channel.adsPosted === 1 ? "" : "s"} posted
+          <span className="muted small truncate">
+            {channel.canPost ? (
+              <>
+                {channel.adsPosted} ad{channel.adsPosted === 1 ? "" : "s"} · <span className="earn-plus">+<StarAmount value={earned} /></span>
+              </>
+            ) : (
+              <span className="ending">Needs “Post messages”</span>
+            )}
           </span>
-        </div>
+        </span>
         <button
           role="switch"
           aria-checked={enabled}
@@ -84,9 +100,9 @@ function ChannelToggle({ channel }: { channel: AdChannelView }) {
         </button>
       </div>
       {!channel.canPost && (
-        <p className="muted small">Give the bot the &quot;Post messages&quot; admin right to show ads here.</p>
+        <p className="muted small row-note">Give the bot the “Post messages” admin right in this channel to show ads.</p>
       )}
-      {error && <p className="error small">{error}</p>}
+      {error && <p className="error small row-note">{error}</p>}
     </li>
   );
 }
@@ -95,7 +111,7 @@ function ChannelToggle({ channel }: { channel: AdChannelView }) {
  * Adds the bot to a channel for ads. Telegram doesn't tell the bot which button was used, so first
  * record the intent; the bot then switches ads on for the channel the user picks.
  */
-function AddAdsChannel({ botUsername }: { botUsername: string }) {
+function AddAdsChannelRow({ botUsername }: { botUsername: string }) {
   const router = useRouter();
   const [state, setState] = useState<"idle" | "busy" | "waiting" | "error">("idle");
 
@@ -106,101 +122,138 @@ function AddAdsChannel({ botUsername }: { botUsername: string }) {
       setState("error");
       return;
     }
-    const url = addBotToChannelUrl(botUsername);
-    const webApp = window.Telegram?.WebApp;
-    if (webApp?.initData && webApp.openTelegramLink) webApp.openTelegramLink(url); // inside Telegram only
-    else window.open(url, "_blank");
+    openTelegram(addBotToChannelUrl(botUsername));
     setState("waiting");
   }
 
   return (
-    <div className="add-ads">
-      <button className="button block" disabled={state === "busy"} onClick={add}>
-        + Add ads channel
+    <li>
+      <button className="catalog-add" disabled={state === "busy"} onClick={add}>
+        <span className="add-plus" aria-hidden>
+          +
+        </span>
+        Add ads channel
       </button>
       {state === "waiting" && (
-        <div className="row-between">
-          <p className="muted small">Pick your channel in Telegram and allow &quot;Post messages&quot; and &quot;Delete messages&quot;. Ads switch on automatically.</p>
-          <button className="chip" onClick={() => router.refresh()}>
+        <div className="row-note waiting-note">
+          <p className="muted small">Pick your channel in Telegram and allow the admin rights. Ads switch on automatically.</p>
+          <button className="chip small-chip" onClick={() => router.refresh()}>
             Refresh
           </button>
         </div>
       )}
-      {state === "error" && <p className="error small">Couldn&apos;t start. Please try again.</p>}
-    </div>
+      {state === "error" && <p className="error small row-note">Couldn&apos;t start. Please try again.</p>}
+    </li>
   );
 }
 
 export function AdsTab({ available, pricePerChannel, ownerReward, earnings, channels, campaigns, botUsername }: Props) {
-  function buyAds() {
-    const url = `https://t.me/${botUsername}?start=ad`;
-    const webApp = window.Telegram?.WebApp;
-    if (webApp?.initData && webApp.openTelegramLink) webApp.openTelegramLink(url); // inside Telegram only
-    else window.open(url, "_blank");
-  }
+  const platformCut = pricePerChannel - ownerReward;
+  const ownerShare = Math.round((ownerReward / pricePerChannel) * 100);
 
   return (
     <div className="stack">
-      <div className="card ads-hero">
-        <p className="muted small">Channels available for ads</p>
-        <p className="balance">{available.toLocaleString("en-US")}</p>
+      {/* Advertise */}
+      <section className="card ad-hero">
+        <span className="ad-hero-icon" aria-hidden>
+          <AdIcon />
+        </span>
+        <p className="catalog-label">Advertise</p>
+        <h2 className="ad-hero-title">
+          Reach <span className="accent-text">{available.toLocaleString("en-US")}</span> channel{available === 1 ? "" : "s"}
+        </h2>
         <p className="muted small">
-          <StarAmount value={pricePerChannel} /> per channel
+          <StarAmount value={pricePerChannel} /> per channel, paid with Telegram Stars
         </p>
-        <button className="button block" disabled={available === 0} onClick={buyAds}>
-          Buy ads
+
+        {/* Where each channel's Stars go */}
+        <div className="split" aria-label={`${ownerReward} Star to the channel owner, ${platformCut} Star to OnyxVerify`}>
+          <div className="split-bar">
+            <span className="split-owner" style={{ width: `${ownerShare}%` }} />
+            <span className="split-platform" />
+          </div>
+          <div className="split-legend">
+            <span>
+              <i className="dot-owner" aria-hidden /> <StarAmount value={ownerReward} /> to the channel owner
+            </span>
+            <span className="muted">
+              <i className="dot-platform" aria-hidden /> <StarAmount value={platformCut} /> OnyxVerify
+            </span>
+          </div>
+        </div>
+
+        <button className="button block buy-ads" disabled={available === 0} onClick={() => openTelegram(`https://t.me/${botUsername}?start=ad`)}>
+          <AdIcon /> Buy ads
         </button>
-        <p className="muted small">
+        <p className="muted small center">
           {available === 0
             ? "No channels are accepting ads right now."
-            : `In the bot, send your ad, choose 1–${available} channels and pay with Telegram Stars.`}
+            : `In the bot: send your ad, pick 1–${available} channels, pay.`}
         </p>
-      </div>
+      </section>
 
-      <div className="card">
-        <div className="row-between">
-          <h2 className="no-margin">Show ads in your channels</h2>
-          <StarAmount value={earnings} className="earned" />
-        </div>
-        <p className="muted small ads-note">
-          Earn <StarAmount value={ownerReward} /> for every ad posted in your channel.
-        </p>
-        {channels.length === 0 ? (
-          <p className="muted small">No channels yet. Add one below to start earning from ads.</p>
-        ) : (
-          <ul className="list ad-channels">
-            {channels.map((c) => (
-              <ChannelToggle key={c.chatId} channel={c} />
-            ))}
-          </ul>
-        )}
-        <AddAdsChannel botUsername={botUsername} />
+      {/* Earn */}
+      <div className="section-head">
+        <h2 className="no-margin">Earn with your channels</h2>
+        <span className="earned-pill">
+          +<StarAmount value={earnings} />
+        </span>
       </div>
+      <p className="muted small section-sub">
+        Turn ads on and get <StarAmount value={ownerReward} /> in your balance for every ad posted in your channel.
+      </p>
+      <ul className="catalog">
+        {channels.map((c) => (
+          <EarnRow key={c.chatId} channel={c} ownerReward={ownerReward} />
+        ))}
+        <AddAdsChannelRow botUsername={botUsername} />
+      </ul>
 
+      {/* Your ads */}
       {campaigns.length > 0 && (
-        <div className="card">
-          <h2>Your ads</h2>
-          <ul className="list campaigns">
+        <>
+          <div className="section-head">
+            <h2 className="no-margin">
+              Your ads <span className="count">{campaigns.length}</span>
+            </h2>
+          </div>
+          <ul className="catalog">
             {campaigns.map((c) => (
-              <li key={c.id}>
-                <div className="channel-text">
-                  <span className="truncate">{c.preview || "Ad"}</span>
-                  <span className="muted small">
-                    {new Date(c.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ·{" "}
-                    {c.done ? `posted in ${c.delivered}/${c.requested}` : "posting…"}
+              <li key={c.id} className="catalog-row">
+                <div className="catalog-head static ad-row">
+                  <span className="purchase-icon ad" aria-hidden>
+                    <AdIcon />
+                  </span>
+                  <span className="row-text">
+                    <span className="purchase-top">
+                      <strong className="truncate">{c.preview || "Ad"}</strong>
+                      <span className={c.done ? "purchase-status posted" : "purchase-status posting"}>
+                        {c.done ? "Posted" : "Posting"}
+                      </span>
+                    </span>
+                    <span className="muted small truncate">
+                      {c.done ? `${c.delivered}/${c.requested} channels` : "Posting…"} ·{" "}
+                      {new Date(c.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                    </span>
+                    <span className="purchase-meta">
+                      <span className="sub-id mono purchase-code">AD-{String(c.id).padStart(5, "0")}</span>
+                    </span>
+                  </span>
+                  <span className="purchase-amount">
+                    <span className="minus">
+                      −<StarAmount value={c.cost} />
+                    </span>
                     {c.refunded > 0 && (
-                      <>
-                        {" "}
-                        · refunded <StarAmount value={c.refunded} />
-                      </>
+                      <span className="muted small">
+                        +<StarAmount value={c.refunded} /> back
+                      </span>
                     )}
                   </span>
                 </div>
-                <StarAmount value={c.cost - c.refunded} />
               </li>
             ))}
           </ul>
-        </div>
+        </>
       )}
     </div>
   );

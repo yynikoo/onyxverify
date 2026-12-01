@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Api, GrammyError } from "grammy";
+import { Api, GrammyError, InlineKeyboard } from "grammy";
 import { friendlyDbError } from "./channels";
 import { env } from "./env";
 import { supabaseAdmin } from "./supabase-admin";
@@ -22,13 +22,14 @@ export interface AdCampaign {
 interface EligibleChannel {
   chat_id: number;
   owner_telegram_id: number | null;
+  title: string;
 }
 
 /** Channels that accept ads right now: opted in, bot is an admin that can post. */
 function eligibleQuery(excludeOwnerId: number) {
   return supabaseAdmin()
     .from("tg_channels")
-    .select("chat_id, owner_telegram_id", { count: "exact" })
+    .select("chat_id, owner_telegram_id, title", { count: "exact" })
     .eq("ads_enabled", true)
     .eq("can_post", true)
     .eq("bot_status", "administrator")
@@ -150,6 +151,8 @@ export async function deliverAdCampaign(
   const needed = campaign.channels_requested as number;
   // Ask for spare candidates so failures can be replaced.
   const candidates = await pickAdChannels(campaign.advertiser_telegram_id, needed * 2 + 5);
+  // Channel titles each owner earned in during this ad, for one summary message per owner.
+  const earned = new Map<number, string[]>();
 
   for (const channel of candidates) {
     if (delivered >= needed) break;
@@ -163,13 +166,33 @@ export async function deliverAdCampaign(
         p_reward: AD_OWNER_REWARD,
       });
       if (recErr) console.error("[ads] failed to record delivery", campaignId, channel.chat_id, recErr);
-      if (ok === true) delivered++;
+      if (ok === true) {
+        delivered++;
+        if (channel.owner_telegram_id) {
+          const list = earned.get(channel.owner_telegram_id) ?? [];
+          list.push(channel.title);
+          earned.set(channel.owner_telegram_id, list);
+        }
+      }
     } catch (err) {
       if (lostAccess(err)) await markChannelGone(channel.chat_id);
       console.warn("[ads] could not post to", channel.chat_id, err instanceof Error ? err.message : err);
     }
     await new Promise((r) => setTimeout(r, 60)); // stay well under Telegram's rate limits
   }
+
+  // Tell each channel owner what they earned (one message per owner for this ad).
+  await Promise.allSettled(
+    [...earned].map(([ownerId, titles]) => {
+      const stars = titles.length * AD_OWNER_REWARD;
+      const where = titles.length === 1 ? `"${titles[0]}"` : `${titles.length} of your channels`;
+      return api.sendMessage(
+        ownerId,
+        `📣 An ad was posted in ${where}. +${stars} Star${stars === 1 ? "" : "s"} added to your OnyxVerify balance.`,
+        { reply_markup: new InlineKeyboard().webApp("Open", `${env.siteUrl}#ads`) },
+      );
+    }),
+  );
 
   // Paid with Stars and nothing could be posted: refund the Stars through Telegram.
   // (Telegram only refunds whole payments, so a partial shortfall goes to the balance instead.)
