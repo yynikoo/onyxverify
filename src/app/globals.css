@@ -59,13 +59,10 @@ body {
 
 /* ---------- Buy tab banner ---------- */
 
+/* No card: just the image, a title and a short text. */
 .promo {
-  margin: 0;
-  background: var(--card);
-  border: 1px solid var(--border);
-  /* Top corners clearly rounded, bottom corners only a little. */
-  border-radius: 18px 18px 8px 8px;
-  overflow: hidden;
+  display: grid;
+  gap: 6px;
 }
 
 .promo img {
@@ -74,13 +71,20 @@ body {
   height: auto;
   aspect-ratio: 900 / 599;
   object-fit: cover;
+  /* Top corners clearly rounded, bottom corners only a little. */
   border-radius: 18px 18px 6px 6px;
 }
 
-.promo figcaption {
-  padding: 12px 16px 14px;
-  font-weight: 700;
-  font-size: 17px;
+.promo-title {
+  margin: 10px 2px 0;
+  font-size: 20px;
+}
+
+.promo-text {
+  margin: 0 2px 4px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
 }
 
 /* ---------- Intro ---------- */
