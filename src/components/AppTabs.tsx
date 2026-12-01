@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 export interface TabDef {
   id: string;
@@ -28,6 +28,9 @@ const HASH_ALIASES: Record<string, string> = { channels: "buy", balance: "accoun
 export function AppTabs({ tabs, profile }: { tabs: TabDef[]; profile: ProfileTab }) {
   const all = [...tabs.map((t) => t.id), profile.id];
   const [active, setActive] = useState(tabs[0]?.id ?? profile.id);
+  // Bumped on every switch so the indicator's stretch animation replays (alternating keyframes).
+  const [moves, setMoves] = useState(0);
+  const activeIndex = tabs.findIndex((t) => t.id === active);
 
   useEffect(() => {
     const raw = window.location.hash.replace("#", "");
@@ -41,6 +44,7 @@ export function AppTabs({ tabs, profile }: { tabs: TabDef[]; profile: ProfileTab
     if (id === active) return;
     window.Telegram?.WebApp?.HapticFeedback?.selectionChanged();
     setActive(id);
+    setMoves((m) => m + 1);
     history.replaceState(null, "", `#${id}`);
     window.scrollTo({ top: 0 });
   }
@@ -72,7 +76,17 @@ export function AppTabs({ tabs, profile }: { tabs: TabDef[]; profile: ProfileTab
       </svg>
 
       <nav className="glass-nav" aria-label="Sections">
-        <div className="glass glass-pill" role="tablist">
+        <div
+          className="glass glass-pill"
+          role="tablist"
+          style={{ "--n": tabs.length, "--i": Math.max(activeIndex, 0) } as CSSProperties}
+        >
+          {/* Glass bubble that slides to the selected button. */}
+          <span
+            aria-hidden
+            className={activeIndex < 0 ? "glass-indicator hidden" : "glass-indicator"}
+            style={{ animationName: moves === 0 ? "none" : moves % 2 ? "glass-stretch-a" : "glass-stretch-b" }}
+          />
           {tabs.map((tab) => (
             <button
               key={tab.id}

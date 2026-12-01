@@ -15,6 +15,15 @@ export function TelegramInit() {
     if (!webApp?.initData) return;
     webApp.ready();
     webApp.expand();
+    // Full screen on phones (Telegram 8.0+). Desktop stays windowed rather than taking over the screen.
+    const isPhone = webApp.platform === "ios" || webApp.platform === "android";
+    if (isPhone && !webApp.isFullscreen && webApp.isVersionAtLeast?.("8.0")) {
+      try {
+        webApp.requestFullscreen?.();
+      } catch {
+        // Older clients: stay expanded.
+      }
+    }
     const root = document.documentElement;
     root.dataset.telegram = "true";
 

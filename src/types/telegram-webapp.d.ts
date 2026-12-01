@@ -6,6 +6,9 @@ interface TelegramWebApp {
   colorScheme?: "light" | "dark";
   ready: () => void;
   isFullscreen?: boolean;
+  platform?: string;
+  isVersionAtLeast?: (version: string) => boolean;
+  requestFullscreen?: () => void;
   safeAreaInset?: { top: number; bottom: number; left: number; right: number };
   contentSafeAreaInset?: { top: number; bottom: number; left: number; right: number };
   onEvent?: (event: string, handler: () => void) => void;
