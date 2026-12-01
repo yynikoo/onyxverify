@@ -36,7 +36,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   CHANNEL_NOT_FOUND: "Channel not found. Add the bot to the channel first.",
   NOT_OWNER: "Only the channel's owner can buy a badge for it.",
   NOT_AN_UPGRADE: "This channel has a higher badge right now. Pick the same badge to renew it, or a higher one.",
-  PERMANENT_BADGE: "This channel has a permanent badge from OnyxVerify, so there's nothing to buy.",
+  PERMANENT_BADGE: "This channel has a permanent badge. You can only upgrade it to a higher badge.",
   INSUFFICIENT_BALANCE: "Not enough Stars. Top up your balance first.",
   BAD_TIER: "Unknown badge.",
   BAD_AMOUNT: "Invalid amount.",

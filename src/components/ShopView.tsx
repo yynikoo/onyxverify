@@ -44,8 +44,11 @@ export function ShopView({
   const [lastId, setLastId] = useState<string | null>(null);
   const permanent = channel.tier !== null && channel.expiresAt === null;
   const currentRank = tierRank(channel.tier);
-  // Default: renew the current badge, or the cheapest badge for a new channel.
-  const [tierId, setTierId] = useState<TierId>(channel.tier ?? TIERS[0].id);
+  const nextUp = TIERS[currentRank + 1]?.id;
+  // Nothing higher than a permanent Official badge.
+  const nothingToBuy = permanent && !nextUp;
+  // Default: renew the current badge; for a permanent badge, the next one up; else the cheapest.
+  const [tierId, setTierId] = useState<TierId>((permanent ? nextUp : channel.tier) ?? TIERS[0].id);
   const [months, setMonths] = useState<PlanMonths>(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +69,7 @@ export function ShopView({
 
   const tier = getTier(tierId)!;
   const price = planPrice(tierId, months);
-  const renewing = channel.tier === tierId;
+  const renewing = channel.tier === tierId && !permanent;
   const shortfall = price - balance;
   const plan = PLANS.find((p) => p.months === months)!;
 
@@ -182,15 +185,16 @@ export function ShopView({
         </section>
       )}
 
-      {permanent ? (
-        <p className="muted small">This channel has a permanent badge from OnyxVerify, so there&apos;s nothing to buy.</p>
+      {nothingToBuy ? (
+        <p className="muted small">This channel has the highest badge, permanently. There&apos;s nothing to buy.</p>
       ) : (
         <>
           <section className="shop-section">
             <p className="catalog-label">Badge</p>
             <div className="badge-grid" role="radiogroup" aria-label="Verification badges">
               {TIERS.map((t) => {
-                const lower = channel.tier !== null && tierRank(t.id) < currentRank;
+                // Lower badges can't be bought; a permanent badge can't be re-bought either, only upgraded.
+                const lower = channel.tier !== null && (tierRank(t.id) < currentRank || (permanent && t.id === channel.tier));
                 const classes = ["badge-tile", lower && "owned", t.id === channel.tier && "current", t.id === tierId && "selected"]
                   .filter(Boolean)
                   .join(" ");
@@ -212,7 +216,7 @@ export function ShopView({
                     <Badge tier={t.id} size={46} />
                     <span className="badge-name">{t.name}</span>
                     <span className="badge-price">
-                      {t.id === channel.tier ? "Current" : lower ? "Lower" : (
+                      {t.id === channel.tier ? (permanent ? "Permanent" : "Current") : lower ? "Lower" : (
                         <>
                           <StarAmount value={t.price} />/mo
                         </>
@@ -259,7 +263,9 @@ export function ShopView({
             <p className="muted small">
               {renewing && channel.expiresAt
                 ? `Renewing adds ${plan.label} after ${fmtDate(channel.expiresAt)}.`
-                : `Starts today. We'll message you before it ends so you can renew.`}
+                : permanent
+                  ? `Upgrading replaces your permanent ${getTier(channel.tier)!.name} badge with a ${tier.name} subscription that starts today.`
+                  : `Starts today. We'll message you before it ends so you can renew.`}
             </p>
           </section>
 
